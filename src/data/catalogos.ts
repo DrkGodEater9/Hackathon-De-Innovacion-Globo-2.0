@@ -228,6 +228,8 @@ export const ENTIDADES: Entidad[] = ENTIDADES_BASE.map((e, i) => ({ ...e, id: `E
 /** Total oficial de entidades distritales que reportan a GLOBO (ficha del reto). */
 export const TOTAL_ENTIDADES_DISTRITO = 61;
 
+import { etiquetaObjetivo, etiquetaPrograma, OBJETIVOS, PROGRAMAS } from './pdd';
+
 export { TIPOLOGIA, TIPOS_ACCION, TIPOS_COLABORACION, tiposDe, categoriaDe, EQUIVALENCIAS } from './tipologia';
 
 export const TIPOS_INSTRUMENTO = [
@@ -253,41 +255,12 @@ export const MONEDAS = [
   { codigo: 'KRW', nombre: 'Won surcoreano', tasa: 3 },
 ] as const;
 
-export const OBJETIVOS_PDD = [
-  '1. Bogotá avanza en seguridad',
-  '2. Bogotá confía en su bien-estar',
-  '3. Bogotá confía en su potencial',
-  '4. Bogotá ordena su territorio y avanza en su acción climática',
-  '5. Bogotá confía en su gobierno',
-] as const;
+/** Objetivos y los 38 programas del Plan Distrital de Desarrollo 2024-2027 (Acuerdo 927 de 2024). Se generan desde src/data/pdd.ts. */
+export const OBJETIVOS_PDD: string[] = OBJETIVOS.map(etiquetaObjetivo);
 
-export const PROGRAMAS_PDD: Record<string, string[]> = {
-  '1. Bogotá avanza en seguridad': [
-    '1.02. Cero tolerancia a las violencias contra las mujeres y basadas en género',
-    '1.03. Desmantelamiento de estructuras criminales con mejores capacidades tecnológicas',
-    '1.06. Movilidad segura e inclusiva',
-  ],
-  '2. Bogotá confía en su bien-estar': [
-    '2.09. Reducción de formas extremas de exclusión',
-    '2.14. Bogotá deportiva, recreativa, artística, patrimonial e intercultural',
-    '2.15. Bogotá protege todas las formas de vida',
-  ],
-  '3. Bogotá confía en su potencial': [
-    '3.16. La educación como eje del potencial humano',
-    '3.18. Ciencia, tecnología e innovación para desarrollar nuestro potencial',
-    '3.22. Bogotá, una ciudad de puertas abiertas al mundo',
-  ],
-  '4. Bogotá ordena su territorio y avanza en su acción climática': [
-    '4.23. Ordenamiento territorial sostenible, equilibrado y participativo',
-    '4.24. Revitalización y renovación urbana y rural con inclusión',
-    '4.25. Aumento de la resiliencia al cambio climático',
-    '4.26. Movilidad sostenible',
-  ],
-  '5. Bogotá confía en su gobierno': [
-    '5.35. Bogotá ciudad inteligente',
-    '5.36. Innovación pública para la generación de confianza ciudadana',
-  ],
-};
+export const PROGRAMAS_PDD: Record<string, string[]> = Object.fromEntries(
+  OBJETIVOS.map((o) => [etiquetaObjetivo(o), PROGRAMAS.filter((p) => p.objetivo === o.codigo).map(etiquetaPrograma)]),
+);
 
 export const ODS = [
   '1. Fin de la pobreza',

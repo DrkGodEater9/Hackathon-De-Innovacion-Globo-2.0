@@ -5,6 +5,10 @@
 import type { Noticia } from '../../src/data/radar.ts';
 import type { Interaccion } from '../../src/data/types.ts';
 import type { Oferta } from '../../src/lib/oferta.ts';
+import type { PerfilInteres } from '../../src/lib/interesReglas.ts';
+import type { Hallazgo } from '../../src/lib/vigia.ts';
+
+export interface ConteoInteres { total: number; comentarios: number }
 
 export interface RegistroUso {
   agentes: string[];
@@ -25,6 +29,12 @@ export interface Repositorio {
   ofertas(): Promise<Oferta[]>;
   noticias(): Promise<Noticia[]>;
   interacciones(): Promise<Interaccion[]>;
+  /** Hallazgos del Vigía + noticias y ofertas reclasificadas contra el plan (vigentes). */
+  hallazgos(hoy: string): Promise<Hallazgo[]>;
+  /** Conteo de «Me interesa» por clave de hallazgo (nunca quién marcó). */
+  intereses(): Promise<Map<string, ConteoInteres>>;
+  /** Registra un interés ciudadano ya confirmado por la persona. Devuelve false si la huella ya votó hoy. */
+  registrarInteres?(r: { clave: string; tipo: 'noticia' | 'oferta'; perfil?: PerfilInteres; comentario?: string; huella: string }): Promise<boolean>;
   /** Registro de uso sin datos personales (no guarda el texto de las preguntas). */
   registrarUso?(r: RegistroUso): Promise<void>;
 }

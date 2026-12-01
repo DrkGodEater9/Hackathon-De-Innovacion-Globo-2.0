@@ -5,6 +5,7 @@
 
 import type { FuenteNoticia } from '../lib/chatTipos';
 import { CANCILLERIA, PORTAL_BOGOTA, SITIOS_OFICIALES } from './fuentes';
+import { FUENTES_VIGIA, HALLAZGOS_PUBLICABLES } from './vigia';
 
 /** Fecha de corte del prototipo: el radar se muestra como si se hubiera actualizado hoy a las 6:00. */
 export const HOY = '2026-11-30';
@@ -61,6 +62,10 @@ export interface Noticia {
   /** Enlace a la nota original. Vacío en las simuladas. */
   url?: string;
   simulada: boolean;
+  /** radar (ingesta RSS), vigia (Vigía internacional) o simulada (prototipo). */
+  origen?: 'radar' | 'vigia' | 'simulada';
+  /** Id del hallazgo del Vigía que la originó. */
+  hallazgoId?: string;
 }
 
 /** Ilustración propia por ámbito (sin derechos de terceros). En producción se usa la og:image de la nota original. */
@@ -214,6 +219,20 @@ export const NOTICIAS: Noticia[] = [
     'Bogotá participó en ediciones anteriores; evaluar nuevos cupos.',
     { paises: ['392'], aliados: ['JICA Agencia de Cooperación Internacional del Japón'] }),
 ];
+
+// Hallazgos del Vigía de tipo noticia (en la demo, simulados): se publican en el radar.
+for (const h of HALLAZGOS_PUBLICABLES.filter((x) => x.clasificacion.tipo === 'noticia')) {
+  const c = h.clasificacion;
+  const f = FUENTES_VIGIA.find((x) => x.id === h.fuenteId)!;
+  const ambito: Ambito = c.pdd.proyecto_estrategico ? 'Proyectos de Bogotá' : 'Cooperación';
+  NOTICIAS.push({
+    id: h.id, fecha: h.fecha, hora: '06:00', titular: h.titulo, resumen: c.resumen, ambito, senal: 'seguimiento', paises: [],
+    aliados: c.aliado ? [c.aliado] : [], proyecto: c.pdd.proyecto_estrategico ?? undefined, lectura: c.lectura,
+    fuente: { nombre: `Sitio oficial: ${f.nombre}`, url: h.url, tipo: 'referencia' },
+    imagen: IMAGEN_AMBITO[ambito], imagenAlt: `Ilustración de la sección ${ambito}`, simulada: true, origen: 'vigia', hallazgoId: h.id,
+  });
+}
+NOTICIAS.sort((a, b) => `${b.fecha} ${b.hora}`.localeCompare(`${a.fecha} ${a.hora}`));
 
 /** Contactos que han buscado a Bogotá y aún no son aliados: se evalúan antes de conversar. Todos son FICTICIOS. */
 export interface Prospecto {

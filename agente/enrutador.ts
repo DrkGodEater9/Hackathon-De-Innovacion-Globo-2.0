@@ -15,8 +15,8 @@ export interface Ruta {
 }
 
 const CLAVES: [IdAgente, RegExp][] = [
-  ['analista', /\bconviene|deberiamos|riesgo (politico|reputacional|geopolitico)|geopolit|candidat|neutralidad|eleccion|partido politico|reputaci|con quien (conversar|hablar|reunir|relacionar|no)|semaforo|debida diligencia|beneficia a bogota|(que|como) (gana|beneficia) bogota|pertinen|buen momento|recomiendas (reunir|firmar|aliar)|vale la pena|conflicto de interes|oportunidades de interaccion/],
-  ['oportunidades', /\bbecas?\b|convocatori|oportunidad|subvenci|financiaci|fondos?\b|postular|aplicar a|\bgrants?\b|premios?\b|cursos?\b|pregrado|maestri|doctorad|posdoc|posgrado|universitari|estudiar (en|afuera|en el exterior)|diplomado/],
+  ['analista', /no aliad|nuevos aliados|bandeja del vigia|\bconviene|deberiamos|riesgo (politico|reputacional|geopolitico)|geopolit|candidat|neutralidad|eleccion|partido politico|reputaci|con quien (conversar|hablar|reunir|relacionar|no)|semaforo|debida diligencia|beneficia a bogota|(que|como) (gana|beneficia) bogota|pertinen|buen momento|recomiendas (reunir|firmar|aliar)|vale la pena|conflicto de interes|oportunidades de interaccion/],
+  ['oportunidades', /hallazgo|\bvigia\b|plan (distrital )?de desarrollo|programa \d|\bmeta \d|me interesa|\bbecas?\b|convocatori|oportunidad|subvenci|financiaci|fondos?\b|postular|aplicar a|\bgrants?\b|premios?\b|cursos?\b|pregrado|maestri|doctorad|posdoc|posgrado|universitari|estudiar (en|afuera|en el exterior)|diplomado/],
   ['actualidad', /noticia|actualidad|novedad|\bradar\b|que (esta )?pasa(ndo)?|\bhoy\b|esta semana|titular|prensa|que se dice/],
   ['indices', /indice|ranking|\bposicion|clasificacion|escalafon|kearney|iese|icca|tomtom|iqair|euromonitor|startupblink|qs best|liveability|prosperity/],
   ['guia', /como (registro|creo|uso|funciona|descargo|cambio|apruebo|envio|devuelvo|inicio|ingreso|filtro)|donde (esta|encuentro|veo|queda)|llevame|abre(me)? (la|el)|\bmanual\b|tipolog|que es una interacc|que tipo de interacc|iniciar sesion|contrasena|reporte|accesibilidad/],

@@ -6,6 +6,8 @@ import { paisPorIso } from '../../data/catalogos';
 import { facetar, useFiltrosURL, type DefFaceta } from '../../lib/facetas';
 import { fecha, norm, num } from '../../lib/format';
 import { ELEGIBILIDADES, NIVELES_EDUCATIVOS, OFERTAS, TEMAS_RE, TOTAL_HISTORICO, type Oferta } from '../../lib/oferta';
+import { interesDeOferta } from '../../lib/vigia';
+import { MeInteresa } from '../../components/MeInteresa';
 import { useStore } from '../../state/store';
 
 const ESTADO_UI: Record<Oferta['estado'], string> = { Abierta: 'chip-ok', 'Por cerrar': 'chip-draft', Cerrada: 'chip-neutral' };
@@ -111,6 +113,8 @@ export default function Oportunidades() {
               <h2 style={{ fontSize: '1.02rem', margin: '4px 0' }}>{o.n}</h2>
               <p className="small" style={{ margin: '0 0 8px' }}>{o.d}</p>
               <div className="row small" style={{ gap: 6 }}>
+                {o.origen === 'vigia' && <span className="tag"><Icon name="eye" size={12} /> Vigía internacional · simulado</span>}
+                {o.origen === 'vigia' && <span className="tag"><Icon name="eye" size={12} /> Vigía internacional · simulado</span>}
                 {o.aliadoIds.length > 0 && <span className="tag tag-ok"><Icon name="handshake" size={12} /> Aliado: {o.oferentes[0]}</span>}
                 {!o.aliadoIds.length && o.oferentes[0] && <span className="tag">Oferente: {o.oferentes[0]}</span>}
                 {o.paises.map((p) => <span key={p} className="tag">{paisPorIso.get(p)?.nombre}</span>)}
@@ -119,6 +123,7 @@ export default function Oportunidades() {
                 <span className="spacer" />
                 <a href={o.u} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">Ver convocatoria <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span></a>
               </div>
+              {(() => { const i = interesDeOferta(o); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={o.n} />; })()}
             </li>
           ))}
         </ul>

@@ -12,7 +12,7 @@ export interface OpcionesHttp {
   limiteSesion: number;
 }
 
-function crearLimitador(ventanaMs = 10 * 60_000) {
+export function crearLimitador(ventanaMs = 10 * 60_000) {
   const registro = new Map<string, number[]>();
   return (clave: string, max: number) => {
     const ahora = Date.now();

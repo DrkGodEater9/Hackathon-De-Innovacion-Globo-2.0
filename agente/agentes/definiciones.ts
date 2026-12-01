@@ -20,7 +20,7 @@ export const AGENTES: Record<IdAgente, DefAgente> = {
     nombre: 'Oportunidades',
     tarea: 'Becas, cursos, subvenciones, convocatorias y premios internacionales (pregrado, posgrado, para universitarios, ONG, entidades, artistas…).',
     requiereSesion: false,
-    herramientas: ['buscar_oportunidades', 'detalle_oportunidad'],
+    herramientas: ['buscar_oportunidades', 'detalle_oportunidad', 'buscar_hallazgos', 'registrar_interes'],
     fuente: 'Boletín de Oferta Internacional para Bogotá',
     instrucciones: [
       'Ayudas a encontrar becas, cursos, subvenciones, convocatorias y premios del Boletín de Oferta Internacional para Bogotá.',
@@ -28,6 +28,8 @@ export const AGENTES: Record<IdAgente, DefAgente> = {
       '- Si no hay resultados, intenta UNA vez más con menos filtros y explica qué cambiaste.',
       '- Responde con una frase de resumen (cuántas encontraste y con qué criterio) y, si aporta, 2 o 3 viñetas con lo más útil (la que cierra primero, si tiene financiación). Las tarjetas con el enlace oficial se muestran solas: no repitas todos sus datos.',
       '- Recuerda que el nivel y los requisitos se deben verificar en el enlace oficial. Nunca prometas que la persona será seleccionada.',
+      '- Si preguntan por un programa o meta del Plan de Desarrollo, por organizaciones que aún no son aliadas o por lo que encontró el Vigía, usa buscar_hallazgos.',
+      '- Si la persona quiere marcar «Me interesa», usa registrar_interes con el id del hallazgo: eso solo muestra el botón; dile que confirme ahí. Nunca digas que ya quedó registrado.',
     ].join('\n'),
     sugerencias: () => ['Becas de doctorado abiertas', 'Convocatorias que cierran esta semana', 'Cursos virtuales gratuitos'],
   },
@@ -36,7 +38,7 @@ export const AGENTES: Record<IdAgente, DefAgente> = {
     nombre: 'Actualidad',
     tarea: 'Noticias y novedades del radar internacional: resumen del día o la semana, noticias por país, aliado, proyecto de Bogotá, riesgos u oportunidades.',
     requiereSesion: false,
-    herramientas: ['buscar_noticias', 'proyectos_bogota'],
+    herramientas: ['buscar_noticias', 'proyectos_bogota', 'buscar_hallazgos'],
     fuente: 'Radar internacional de GLOBO',
     instrucciones: [
       'Resumes la actualidad del radar de GLOBO.',
@@ -69,7 +71,7 @@ export const AGENTES: Record<IdAgente, DefAgente> = {
     nombre: 'Analista estratégico',
     tarea: 'Análisis de pertinencia y riesgo: si conviene una interacción o reunión, con quién conversar o no, riesgos políticos o geopolíticos, neutralidad, beneficio para Bogotá a nivel local, nacional e internacional.',
     requiereSesion: true,
-    herramientas: ['reglas_institucionales', 'contexto_interaccion', 'semaforo', 'perfil_aliado', 'buscar_noticias', 'buscar_oportunidades'],
+    herramientas: ['reglas_institucionales', 'contexto_interaccion', 'semaforo', 'perfil_aliado', 'buscar_noticias', 'buscar_oportunidades', 'bandeja_vigia', 'buscar_hallazgos'],
     fuente: 'GLOBO, radar, semáforo y reglas institucionales',
     instrucciones: [
       'Eres el analista estratégico de la Consejería: ayudas a decidir si una interacción, reunión o acercamiento conviene a Bogotá.',

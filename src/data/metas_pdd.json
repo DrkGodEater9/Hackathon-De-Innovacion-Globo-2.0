@@ -1,0 +1,12 @@
+{
+  "fuente": "Anexo 4 del Acuerdo 927 de 2024 (metas de producto). Solo están las metas que el Vigía alimenta directamente, tal como las describe el plan de trabajo del equipo. Los campos en null quedan por completar desde el PDF del Anexo 4.",
+  "metas": [
+    { "id": 190, "objetivo": 3, "programa": null, "sector": "Desarrollo Económico, Industria y Turismo", "meta": "Internacionalización de 600 empresas", "indicador": null, "lineaBase": null, "metaCuatrienio": 600 },
+    { "id": 191, "objetivo": 3, "programa": null, "sector": "Desarrollo Económico, Industria y Turismo", "meta": "Eventos de posicionamiento internacional", "indicador": null, "lineaBase": null, "metaCuatrienio": null },
+    { "id": 219, "objetivo": 3, "programa": null, "sector": "Desarrollo Económico, Industria y Turismo", "meta": "Estrategia de mercadeo de Bogotá como plataforma turística internacional", "indicador": null, "lineaBase": null, "metaCuatrienio": 1 },
+    { "id": 221, "objetivo": 3, "programa": 22, "sector": "Educación", "meta": "Estudiantes de colegios oficiales en nivel B1 o superior de inglés", "indicador": "Porcentaje de estudiantes en B1 o superior", "lineaBase": null, "metaCuatrienio": 35 },
+    { "id": 222, "objetivo": 3, "programa": 22, "sector": "Gestión Pública", "meta": "Implementar 1 esquema de gobernanza internacional", "indicador": null, "lineaBase": null, "metaCuatrienio": 1 },
+    { "id": 223, "objetivo": 3, "programa": 22, "sector": "Gestión Pública", "meta": "Participar en 50 instrumentos estratégicos de cooperación (redes, hermanamientos, convenios, memorandos, cartas de intención)", "indicador": "Instrumentos estratégicos de cooperación", "lineaBase": 39, "metaCuatrienio": 50 },
+    { "id": 224, "objetivo": 3, "programa": 22, "sector": "Cultura, Recreación y Deporte", "meta": "Propiciar 76 espacios internacionales del sector Cultura, Recreación y Deporte", "indicador": "Espacios internacionales", "lineaBase": null, "metaCuatrienio": 76 }
+  ]
+}

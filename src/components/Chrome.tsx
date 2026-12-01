@@ -111,6 +111,7 @@ export function PublicHeader() {
           <div className="container">
             <span><Icon name="building" size={14} /> {entidadPorId.get(usuario.entidadId)?.nombre}</span>
             <span className="row" style={{ gap: 4 }}>
+              <Link to="/app/vigia" className="btn btn-ghost btn-sm"><Icon name="eye" size={16} /> Vigía internacional</Link>
               <Link to="/app/relacionamiento" className="btn btn-ghost btn-sm"><Icon name="shield" size={16} /> ¿Con quién conversar?</Link>
               <Link to="/app/manual" className="btn btn-ghost btn-sm"><Icon name="download" size={16} /> Descargar manual</Link>
             </span>

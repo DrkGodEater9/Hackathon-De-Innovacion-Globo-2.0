@@ -5,6 +5,8 @@ import { ALIADOS, ENTIDADES, entidadPorId, MONEDAS, nombrePais, PAISES } from '.
 import { ROLES, type Rol, type Usuario } from '../../data/types';
 import { num } from '../../lib/format';
 import { useStore } from '../../state/store';
+import { reiniciarVigia } from '../../state/vigiaStore';
+import { FUENTES_VIGIA } from '../../data/vigia';
 
 export default function Administracion() {
   const { usuario, usuarios, setUsuarios, restablecer } = useStore();
@@ -35,6 +37,7 @@ export default function Administracion() {
           { id: 'aliados', label: `Aliados (${ALIADOS.length})`, icon: 'handshake' },
           { id: 'paises', label: `Países (${PAISES.length})`, icon: 'globe' },
           { id: 'monedas', label: 'Monedas', icon: 'chart' },
+          { id: 'fuentes', label: `Fuentes del Vigía (${FUENTES_VIGIA.length})`, icon: 'eye' },
         ]}
       />
 
@@ -91,6 +94,30 @@ export default function Administracion() {
               <tbody>{[...ENTIDADES].sort((a, b) => a.sector.localeCompare(b.sector)).map((e) => <tr key={e.id}><td>{e.sigla}</td><td>{e.nombre}</td><td>{e.sector}</td></tr>)}</tbody>
             </table>
           </div>
+        )}
+
+        {tab === 'fuentes' && (
+          <>
+            <div className="notice notice-info" style={{ marginBottom: 12 }}>
+              <Icon name="info" />
+              <span>Lista blanca del Vigía internacional: solo se leen fuentes oficiales y un hallazgo se descarta si su enlace no pertenece a los dominios de su fuente. Una fuente se activa cuando la Consejería la verifica. En este prototipo la lista es de ejemplo y ninguna URL ha sido verificada aún.</span>
+            </div>
+            <div className="table-wrap" style={{ maxHeight: 560 }}>
+              <table className="table">
+                <thead><tr><th>Fuente</th><th>Categoría</th><th>Tipo</th><th>Dominios autorizados</th><th>Produce</th><th>Estado</th></tr></thead>
+                <tbody>{FUENTES_VIGIA.map((f) => (
+                  <tr key={f.id}>
+                    <td>{f.nombre}<span className="cell-sub">{f.aliado ? 'Aliado actual' : 'Sin relación registrada'} · {f.idioma}</span></td>
+                    <td>{f.categoria.replace('_', ' ')}</td>
+                    <td>{f.tipo.replace('_', ' ')}</td>
+                    <td className="small">{f.dominios.join(', ')}</td>
+                    <td className="small">{f.produce.join(', ')}</td>
+                    <td>{!f.activa ? <span className="chip chip-neutral">Inactiva</span> : f.verificadaPor ? <span className="chip chip-ok">Verificada</span> : <span className="chip chip-draft">Por verificar</span>}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {tab === 'aliados' && (
@@ -160,7 +187,7 @@ export default function Administracion() {
           actions={
             <>
               <button className="btn btn-ghost" onClick={() => setConfirmReset(false)}>Cancelar</button>
-              <button className="btn btn-primary" onClick={() => { restablecer(); setConfirmReset(false); toast('Datos restablecidos.'); }}>Restablecer</button>
+              <button className="btn btn-primary" onClick={() => { restablecer(); reiniciarVigia(); setConfirmReset(false); toast('Datos restablecidos.'); }}>Restablecer</button>
             </>
           }
         >

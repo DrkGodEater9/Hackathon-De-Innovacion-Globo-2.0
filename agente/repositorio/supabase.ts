@@ -4,24 +4,34 @@
 import type { Noticia } from '../../src/data/radar.ts';
 import type { Interaccion } from '../../src/data/types.ts';
 import type { Oferta } from '../../src/lib/oferta.ts';
-import type { RegistroUso, Repositorio } from './tipos.ts';
+import { programaPorCodigo } from '../../src/data/pdd.ts';
+import type { SubtipoHallazgo, TipoHallazgo } from '../../src/data/vigia.ts';
+import { hallazgoDeNoticia, hallazgoDeOferta, type Hallazgo } from '../../src/lib/vigia.ts';
+import type { ConteoInteres, RegistroUso, Repositorio } from './tipos.ts';
+
+/** Columnas del Vigía en noticias y ofertas (migración 20261202000000_vigia.sql). Opcionales: las filas antiguas no las tienen. */
+export interface ColumnasVigia {
+  origen?: string; pdd_objetivo?: number | null; pdd_programas?: number[] | null; pdd_metas?: number[] | null; organizacion?: string | null;
+  es_aliado?: boolean | null; relevancia?: number | null; justificacion?: string | null; evidencia?: string | null; estado_revision?: string;
+  tipo_hallazgo?: string | null; subtipo_hallazgo?: string | null; clasificada_con_ia?: boolean;
+}
 
 const CACHE_MS = 5 * 60_000;
 const PAGINA = 1000;
 
-export interface FilaOferta {
-  id: string; nombre: string; descripcion: string; tipo: string; cierre: string; url: string;
+export interface FilaOferta extends ColumnasVigia {
+  id: string; nombre: string; descripcion: string; tipo: string; cierre: string | null; url: string;
   paises: string[]; oferentes: string[]; aliado_ids: string[]; relacion: string; financiacion: string;
   modalidad: string; publico: string[]; temas: string[]; nivel: string[]; elegibilidad: string;
 }
-export interface FilaNoticia {
+export interface FilaNoticia extends ColumnasVigia {
   id: string; fecha: string; hora: string | null; titular: string; resumen: string; ambito: string; senal: string;
   paises: string[]; aliados: string[]; proyecto: string | null; lectura: string; imagen: string | null; imagen_alt: string | null;
   fuente_nombre: string; fuente_url: string; fuente_tipo: 'nota' | 'referencia'; url: string | null; simulada: boolean;
 }
 
 export const filaAOferta = (f: FilaOferta): Oferta => ({
-  id: f.id, n: f.nombre, d: f.descripcion, t: f.tipo, f: f.cierre, u: f.url,
+  id: f.id, n: f.nombre, d: f.descripcion, t: f.tipo, f: f.cierre ?? '', u: f.url, origen: f.origen === 'vigia' ? 'vigia' : 'boletin',
   paises: f.paises ?? [], oferentes: f.oferentes ?? [], aliadoIds: f.aliado_ids ?? [], relacion: f.relacion, financiacion: f.financiacion,
   modalidad: f.modalidad, publico: f.publico ?? [], temas: f.temas ?? [], nivel: f.nivel ?? [], elegibilidad: f.elegibilidad,
   // Se recalculan con la fecha de referencia en las herramientas.
@@ -42,6 +52,19 @@ export const noticiaAFila = (n: Noticia): FilaNoticia => ({
   aliados: n.aliados, proyecto: n.proyecto ?? null, lectura: n.lectura, imagen: n.imagen || null, imagen_alt: n.imagenAlt || null,
   fuente_nombre: n.fuente.nombre, fuente_url: n.fuente.url, fuente_tipo: n.fuente.tipo, url: n.url ?? null, simulada: n.simulada,
 });
+
+/** Si la fila la publicó el Vigía, usa su clasificación guardada; si no, la reclasifica por palabras. */
+function conClasificacion(base: Hallazgo, f: ColumnasVigia): Hallazgo {
+  if (f.origen !== 'vigia' || f.relevancia == null) return base;
+  const programas = (f.pdd_programas ?? []).filter((p) => programaPorCodigo.has(p));
+  return {
+    ...base, origen: 'vigia', tipo: (f.tipo_hallazgo as TipoHallazgo) ?? base.tipo, subtipo: (f.subtipo_hallazgo as SubtipoHallazgo) ?? base.subtipo,
+    organizacion: f.organizacion ?? base.organizacion, esAliado: f.es_aliado ?? base.esAliado, relevancia: f.relevancia,
+    justificacion: f.justificacion ?? base.justificacion, evidencia: f.evidencia ?? undefined, conIA: f.clasificada_con_ia ?? true,
+    pdd: { objetivo: f.pdd_objetivo ?? base.pdd.objetivo, programas, metas: f.pdd_metas ?? [], proyecto: base.pdd.proyecto },
+    sectores: [...new Set(programas.flatMap((p) => programaPorCodigo.get(p)?.sectores ?? []))],
+  };
+}
 
 export interface ClienteRest {
   leerTodo<T>(tabla: string, consulta?: string): Promise<T[]>;
@@ -92,9 +115,34 @@ export function crearRepositorioSupabase(url: string, llave: string): Repositori
   }
   return {
     nombre: 'supabase',
-    ofertas: () => conCache('ofertas', async () => (await rest.leerTodo<FilaOferta>('ofertas', 'select=*&order=cierre.desc')).map(filaAOferta)),
+    // Las oportunidades del Vigía sin fecha de cierre solo se ven en la bandeja, no en el boletín.
+    ofertas: () => conCache('ofertas', async () => (await rest.leerTodo<FilaOferta>('ofertas', 'select=*&cierre=not.is.null&order=cierre.desc')).map(filaAOferta)),
     noticias: () => conCache('noticias', async () => (await rest.leerTodo<FilaNoticia>('noticias', 'select=*&order=fecha.desc,hora.desc')).map(filaANoticia)),
     interacciones: () => conCache('interacciones', async () => (await rest.leerTodo<{ datos: Interaccion }>('interacciones', 'select=datos&order=id')).map((f) => f.datos)),
+    hallazgos: (hoy: string) => conCache(`hallazgos:${hoy}`, async () => {
+      const [ofertas, noticias] = await Promise.all([
+        rest.leerTodo<FilaOferta>('ofertas', `select=*&or=(cierre.gte.${hoy},cierre.is.null)&estado_revision=neq.descartado`),
+        rest.leerTodo<FilaNoticia>('noticias', 'select=*&estado_revision=neq.descartado&order=fecha.desc'),
+      ]);
+      return [
+        ...ofertas.map((f) => conClasificacion(hallazgoDeOferta({ ...filaAOferta(f), f: f.cierre ?? hoy }), f)).map((h, i) => (ofertas[i].cierre ? h : { ...h, cierre: null })),
+        ...noticias.map((f) => conClasificacion(hallazgoDeNoticia(filaANoticia(f)), f)),
+      ];
+    }),
+    intereses: () => conCache('intereses', async () => {
+      const filas = await rest.leerTodo<{ hallazgo_id: string; intereses: number; comentarios: number }>('intereses_resumen', 'select=hallazgo_id,intereses,comentarios');
+      return new Map<string, ConteoInteres>(filas.map((f) => [f.hallazgo_id, { total: Number(f.intereses), comentarios: Number(f.comentarios) }]));
+    }),
+    async registrarInteres(r) {
+      try {
+        await rest.insertar('intereses', [{ hallazgo_tipo: r.tipo, hallazgo_id: r.clave, perfil: r.perfil ?? null, comentario: r.comentario ?? null, huella: r.huella }]);
+        cache.delete('intereses');
+        return true;
+      } catch (e) {
+        if (/HTTP 409|duplicate key/.test((e as Error).message)) return false; // misma huella el mismo día
+        throw e;
+      }
+    },
     async registrarUso(r: RegistroUso) {
       await rest.insertar('chat_logs', [{
         agentes: r.agentes, proveedor: r.proveedor ?? null, modelo: r.modelo ?? null, ms: r.ms, herramientas: r.herramientas,

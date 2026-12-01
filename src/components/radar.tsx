@@ -4,7 +4,9 @@ import { PROYECTOS, SENALES, type Noticia, type Senal } from '../data/radar';
 import type { Interaccion } from '../data/types';
 import { fecha, num } from '../lib/format';
 import { NIVELES, type Nivel } from '../lib/relacionamiento';
+import { interesDeNoticia } from '../lib/vigia';
 import { Icon } from './Icon';
+import { MeInteresa } from './MeInteresa';
 
 const aliadoPorNombre = new Map(ALIADOS.map((a) => [a.nombre, a]));
 
@@ -49,8 +51,10 @@ export function NoticiaCard({ n, its, compacta = false }: { n: Noticia; its: Int
           {n.paises.map((p) => <Link key={p} className="tag tag-link" to={`/pais/${p}`}>{paisPorIso.get(p)?.nombre}</Link>)}
           {n.aliados.map((a) => <span key={a} className="tag">{a}</span>)}
           {rel > 0 && <span className="tag tag-globo"><Icon name="globe" size={12} /> {num(rel)} interacciones relacionadas en GLOBO</span>}
+          {n.origen === 'vigia' && <span className="tag"><Icon name="eye" size={12} /> Vigía internacional</span>}
         </div>
       )}
+      {!compacta && (() => { const i = interesDeNoticia(n); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={n.titular} />; })()}
     </article>
   );
 }

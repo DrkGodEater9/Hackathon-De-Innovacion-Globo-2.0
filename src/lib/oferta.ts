@@ -5,6 +5,7 @@
 import { ALIADOS } from '../data/catalogos';
 import oferta from '../data/oferta.json';
 import { HOY } from '../data/radar';
+import { OFERTAS_VIGIA_RAW } from '../data/vigia';
 
 export interface OfertaRaw { n: string; d: string; t: string; f: string; u: string }
 export interface Oferta extends OfertaRaw {
@@ -25,6 +26,10 @@ export interface Oferta extends OfertaRaw {
   publico: string[];
   temas: string[];
   dias: number;
+  /** De dónde viene: el boletín (por defecto) o el Vigía internacional. */
+  origen?: 'boletin' | 'vigia';
+  /** Id del hallazgo del Vigía que la originó. */
+  hallazgoId?: string;
 }
 
 export const FUENTE_OFERTA = (oferta as { fuente: string }).fuente;
@@ -188,4 +193,6 @@ export function enriquecerOferta(raw: OfertaRaw, hoy: string = HOY): Oferta {
 // El boletín trae algunas ofertas repetidas exactamente (mismo nombre y enlace): se deja una.
 export const OFERTAS: Oferta[] = [
   ...new Map((oferta as { items: OfertaRaw[] }).items.map((o) => enriquecerOferta(o)).map((o) => [o.id, o] as const)).values(),
+  // Hallazgos del Vigía internacional publicados como oportunidad (en la demo, simulados; ver src/data/vigia.ts).
+  ...OFERTAS_VIGIA_RAW.map((o) => enriquecerOferta(o)),
 ];

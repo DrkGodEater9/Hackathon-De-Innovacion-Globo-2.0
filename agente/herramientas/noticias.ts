@@ -3,6 +3,7 @@
 import { paisPorIso } from '../../src/data/catalogos.ts';
 import { AMBITOS, PROYECTOS, type Noticia } from '../../src/data/radar.ts';
 import type { Tarjeta } from '../../src/lib/chatTipos.ts';
+import { interesDeNoticia } from '../../src/lib/vigia.ts';
 import { consulta, elegir, entero, norm, puntaje, resolverPaises, texto } from '../util.ts';
 import { listaDe, objeto, type Herramienta } from './tipos.ts';
 
@@ -11,6 +12,7 @@ const SENALES = ['oportunidad', 'riesgo', 'seguimiento'] as const;
 export const tarjetaNoticia = (n: Noticia): Tarjeta => ({
   tipo: 'noticia', id: n.id, titular: n.titular, resumen: n.resumen, fecha: n.fecha, ambito: n.ambito, senal: n.senal,
   imagen: n.imagen || undefined, imagenAlt: n.imagenAlt || undefined, fuente: n.fuente, simulada: n.simulada,
+  interes: (({ clave, esAliado }) => ({ clave, esAliado }))(interesDeNoticia(n)),
 });
 
 export const resumenNoticia = (n: Noticia) => ({

@@ -709,3 +709,35 @@ button.project-card:focus-visible { outline: none; box-shadow: var(--focus); }
 @keyframes bot-dot { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .bot-typing i { animation: none; opacity: 0.6; } }
 #contenido { padding-bottom: 72px; }
+
+/* ---------- Vigía: «Me interesa para Bogotá» y bandeja ---------- */
+.interest { margin-top: 10px; }
+.interest-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.interest-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 0.85rem; font-weight: 600;
+  border: 1px solid var(--red-600); background: var(--surface); color: var(--red-700);
+}
+.interest-btn:hover:not(:disabled) { background: var(--red-50); }
+.interest-btn.on { background: var(--st-ok-bg); border-color: #b5dcc2; color: var(--st-ok-fg); cursor: default; }
+.interest-btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.interest-count { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--red-600); color: #fff; font-size: 0.75rem; text-align: center; }
+.interest-btn.on .interest-count { background: var(--st-ok-fg); }
+.interest-new { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 0.82rem; color: #5e3d00; }
+.interest-form { margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); max-width: 520px; }
+.interest-profiles { display: flex; flex-wrap: wrap; gap: 6px; }
+.interest-profiles button { font: inherit; font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; cursor: pointer; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-700); }
+.interest-profiles button[aria-pressed='true'] { background: var(--ink-900); border-color: var(--ink-900); color: #fff; }
+
+.hz { padding: 16px 18px; }
+.hz-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.hz h3 { font-size: 1.02rem; margin: 2px 0 4px; }
+.hz-score { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.hz-prio { display: inline-flex; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 10px; border-radius: var(--r-md); background: var(--ink-900); color: #fff; line-height: 1.1; }
+.hz-prio strong { font-family: var(--font-head); font-size: 1.35rem; }
+.hz-prio span { font-size: 0.68rem; opacity: 0.85; }
+.hz-parts { font-size: 0.8rem; color: var(--ink-700); }
+.hz-evidence { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--govco); background: var(--surface-2); font-size: 0.85rem; font-style: italic; }
+.hz-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.hz-trace { font-size: 0.8rem; color: var(--ink-500); margin: 8px 0 0; padding-left: 18px; }
+.hz.is-done { opacity: 0.72; }
+.org-card { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }

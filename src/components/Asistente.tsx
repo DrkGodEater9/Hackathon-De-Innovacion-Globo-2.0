@@ -8,6 +8,7 @@ import { fecha, num } from '../lib/format';
 import { NIVELES } from '../lib/relacionamiento';
 import { useStore } from '../state/store';
 import { Icon } from './Icon';
+import { MeInteresa } from './MeInteresa';
 import { SenalChip } from './radar';
 
 type Mensaje = { de: 'yo'; texto: string } | { de: 'globo'; r: Respuesta };
@@ -67,6 +68,30 @@ function TarjetaChat({ t, onEnlace }: { t: Tarjeta; onEnlace: () => void }) {
             </div>
           )}
           <a href={t.url} target="_blank" rel="noreferrer" className="bot-card-link">Ver convocatoria oficial <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span></a>
+          {t.interes && <MeInteresa clave={t.interes.clave} esAliado={t.interes.esAliado} titulo={t.titulo} />}
+        </article>
+      );
+    case 'hallazgo':
+      return (
+        <article className="bot-card">
+          <div className="bot-card-top">
+            <span className="tag">{t.tipoHallazgo}</span>
+            <span className="small muted">Relevancia {num(t.relevancia)}{t.intereses > 0 && ` · ${num(t.intereses)} interesados`}</span>
+          </div>
+          <h4>{t.titulo}</h4>
+          <p className="small muted">
+            {t.organizacion}{t.esAliado ? ' · aliado de Bogotá' : ''}
+            {t.cierre && <> · {t.dias !== null && t.dias >= 0 ? `cierra el ${fecha(t.cierre)}` : `cerró el ${fecha(t.cierre)}`}</>}
+          </p>
+          {(t.programas.length > 0 || t.metas.length > 0) && (
+            <div className="bot-card-tags">
+              {t.programas.slice(0, 2).map((p) => <span key={p} className="tag">Programa {p}</span>)}
+              {t.metas.map((m) => <span key={m} className="tag">Meta {m}</span>)}
+            </div>
+          )}
+          <a href={t.url} target="_blank" rel="noreferrer" className="bot-card-link">Fuente oficial: {t.fuente} <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span></a>
+          <MeInteresa clave={t.clave} esAliado={t.esAliado} titulo={t.titulo} />
+          {t.confirmarInteres && <p className="bot-card-note">Confirma tu interés con el botón: el asistente no lo registra por ti.</p>}
         </article>
       );
     case 'noticia':
@@ -84,6 +109,7 @@ function TarjetaChat({ t, onEnlace }: { t: Tarjeta; onEnlace: () => void }) {
               {t.fuente.tipo === 'nota' ? `Leer en ${t.fuente.nombre}` : t.fuente.nombre} <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span>
             </a>
             {t.simulada && <p className="bot-card-note">Noticia simulada para el prototipo: el enlace lleva al sitio oficial relacionado.</p>}
+            {t.interes && <MeInteresa clave={t.interes.clave} esAliado={t.interes.esAliado} titulo={t.titular} />}
           </div>
         </article>
       );

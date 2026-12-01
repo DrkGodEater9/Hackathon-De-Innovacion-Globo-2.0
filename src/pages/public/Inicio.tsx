@@ -37,6 +37,7 @@ function AccionesSesion() {
         <Link to="/app/interacciones?flujo=REVISION_CDRI" className="btn btn-secondary"><Icon name="eye" size={18} /> Revisar ({num(contar('REVISION_CDRI'))})</Link>
         <Link to="/app/interacciones?flujo=REVISION_ADMIN" className="btn btn-secondary"><Icon name="checkCircle" size={18} /> Aprobar ({num(contar('REVISION_ADMIN'))})</Link>
         <Link to="/app/reportes" className="btn btn-secondary"><Icon name="report" size={18} /> Reportes</Link>
+        <Link to="/app/vigia" className="btn btn-secondary"><Icon name="eye" size={18} /> Vigía: hallazgos para Bogotá</Link>
         <Link to="/app/relacionamiento" className="btn btn-secondary"><Icon name="shield" size={18} /> ¿Con quién conversar?</Link>
         <Link to="/app/administracion" className="btn btn-secondary"><Icon name="settings" size={18} /> Catálogos y usuarios</Link>
       </div>

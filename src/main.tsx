@@ -9,6 +9,7 @@ import Interacciones from './pages/app/Interacciones';
 import Manual from './pages/app/Manual';
 import Relacionamiento from './pages/app/Relacionamiento';
 import Reportes from './pages/app/Reportes';
+import Vigia from './pages/app/Vigia';
 import Actualidad from './pages/public/Actualidad';
 import Indices from './pages/public/Indices';
 import Oportunidades from './pages/public/Oportunidades';
@@ -29,6 +30,7 @@ const TITULOS: [RegExp, string][] = [
   [/^\/tipologia/, 'Tipología de interacciones'],
   [/^\/pais\//, 'Ficha de país'],
   [/^\/app\/relacionamiento/, '¿Con quién conversar?'],
+  [/^\/app\/vigia/, 'Vigía internacional'],
   [/^\/ingresar/, 'Iniciar sesión'],
   [/^\/app\/interacciones\/nueva/, 'Nueva interacción'],
   [/^\/app\/interacciones\/.+\/editar/, 'Editar interacción'],
@@ -82,6 +84,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="interacciones/:id/editar" element={<InteraccionForm />} />
             <Route path="reportes" element={<Reportes />} />
             <Route path="relacionamiento" element={<Relacionamiento />} />
+            <Route path="vigia" element={<Vigia />} />
             <Route path="administracion" element={<Administracion />} />
             <Route path="manual" element={<Manual />} />
           </Route>

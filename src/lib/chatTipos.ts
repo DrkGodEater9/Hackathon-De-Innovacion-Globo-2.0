@@ -22,6 +22,8 @@ export type Tarjeta =
       financiacion: string;
       modalidad: string;
       url: string;
+      /** Clave del filtro ciudadano «Me interesa para Bogotá». */
+      interes?: { clave: string; esAliado?: boolean };
     }
   | {
       tipo: 'noticia';
@@ -35,6 +37,28 @@ export type Tarjeta =
       imagenAlt?: string;
       fuente: FuenteNoticia;
       simulada: boolean;
+      interes?: { clave: string; esAliado?: boolean };
+    }
+  | {
+      /** Hallazgo del Vigía internacional clasificado contra el Plan de Desarrollo. */
+      tipo: 'hallazgo';
+      id: string;
+      titulo: string;
+      organizacion: string;
+      esAliado: boolean;
+      tipoHallazgo: string;
+      programas: string[];
+      metas: number[];
+      cierre: string | null;
+      dias: number | null;
+      relevancia: number;
+      intereses: number;
+      url: string;
+      fuente: string;
+      /** Clave del filtro ciudadano. */
+      clave: string;
+      /** true si la persona pidió registrar su interés: la tarjeta muestra el botón para que ELLA confirme. */
+      confirmarInteres?: boolean;
     }
   | {
       tipo: 'interaccion';

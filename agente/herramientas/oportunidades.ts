@@ -2,6 +2,7 @@
 
 import { paisPorIso } from '../../src/data/catalogos.ts';
 import type { Tarjeta } from '../../src/lib/chatTipos.ts';
+import { interesDeOferta } from '../../src/lib/vigia.ts';
 import {
   cierreOferta, diasEntre, ELEGIBILIDADES, estadoOferta, NIVELES_EDUCATIVOS, PUBLICOS, TEMAS_RE, TIPOS_OFERTA, type Oferta,
 } from '../../src/lib/oferta.ts';
@@ -22,6 +23,7 @@ export function conFecha(o: Oferta, hoy: string): Oferta {
 export const tarjetaOferta = (o: Oferta): Tarjeta => ({
   tipo: 'oportunidad', id: o.id, titulo: o.n, oferente: o.oferentes[0], tipoOferta: o.t, nivel: o.nivel.filter((n) => n !== 'No aplica'),
   cierre: o.f, dias: o.dias, estado: o.estado, financiacion: o.financiacion, modalidad: o.modalidad, url: o.u,
+  interes: (({ clave, esAliado }) => ({ clave, esAliado }))(interesDeOferta(o)),
 });
 
 const resumenOferta = (o: Oferta) => ({

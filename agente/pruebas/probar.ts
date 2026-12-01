@@ -13,6 +13,12 @@ import { HERRAMIENTAS } from '../herramientas/index.ts';
 import type { CtxHerramienta } from '../herramientas/tipos.ts';
 import { crearClienteLLM, SinModeloError, type ClienteLLM, type MensajeLLM, type PeticionLLM } from '../llm.ts';
 import { crearRepositorioLocal } from '../repositorio/local.ts';
+import { HALLAZGOS_SIMULADOS, type FuenteVigia } from '../../src/data/vigia.ts';
+import { huellaDiaria, revisarComentario } from '../../src/lib/interesReglas.ts';
+import { calcularPrioridad } from '../../src/lib/prioridad.ts';
+import { hallazgoDeVigia, validarClasificacion } from '../../src/lib/vigia.ts';
+import type { ItemRecolectado } from '../vigia/clasificar.ts';
+import { correrVigia } from '../vigia/correr.ts';
 
 let fallas = 0;
 let total = 0;
@@ -176,6 +182,72 @@ console.log('\n6. Datos');
   const niveles: Record<string, number> = {};
   ofs.forEach((o) => o.nivel.forEach((n) => (niveles[n] = (niveles[n] ?? 0) + 1)));
   console.log('    niveles:', niveles);
+}
+
+console.log('\n6b. Vigía internacional (docs/PLAN-VIGIA.md §11)');
+{
+  const fuente: FuenteVigia = { id: 99, nombre: 'C40 Cities', categoria: 'red_ciudades', tipo: 'rss', url: 'https://www.c40.org/feed', dominios: ['c40.org'], produce: ['oportunidad'], aliado: 'C40 Grupo de Liderazgo Climático', idioma: 'en', activa: true, verificadaPor: 'pruebas' };
+  const it = (titulo: string, enlace: string, texto: string, fecha = HOY): ItemRecolectado => ({ titulo, enlace, texto, fecha });
+  const items: ItemRecolectado[] = [
+    it('C40 invites cities to join the e-bus accelerator', 'https://evil.example.com/c40', 'Cities can join the electric bus accelerator.'),
+    it('C40 invites cities to join the e-bus accelerator 2027', 'https://www.c40.org/news/ebus-2027', 'C40 invites member cities to join the electric bus accelerator with technical assistance for public transport.'),
+    it('C40 invites cities to join the e-bus accelerator 2027!', 'https://www.c40.org/news/ebus-2027-bis', 'Same call, published twice with a different link.'),
+    it('Recipe of the week', 'https://www.c40.org/recipe', 'A delicious soup.'),
+  ];
+  const r = await correrVigia({ fuentes: [fuente], leer: async () => items, llm: sinIA, previos: [], hoy: HOY, maxIA: 40 });
+  const motivo = (url: string) => r.descartes.find((d) => d.url === url)?.motivo ?? '';
+  ok(/fuera de los dominios/.test(motivo('https://evil.example.com/c40')), '1. enlace fuera de los dominios de su fuente → descartado', r.descartes);
+
+  const v = validarClasificacion({ tipo: 'oportunidad', subtipo: 'fondo', organizacion: 'X', aliado: 'Aliado inventado', pdd: { objetivo: 4, programas: [26, 45], metas: [223, 999] }, relevancia: 80, evidencia: 'texto que no existe en la fuente', resumen: '', lectura: '', justificacion: '' }, 'La convocatoria apoya buses eléctricos en ciudades.');
+  ok(v.pdd.programas.join() === '26' && v.pdd.metas.join() === '223' && v.aliado === null && v.revisar, '2. programa 45, meta inexistente y aliado inventado se quitan y se marca para revisión', v);
+  ok(v.relevancia === 40, '3. evidencia que no aparece literal → relevancia a la mitad (80 → 40)', v.relevancia);
+  const v2 = validarClasificacion({ pdd: { objetivo: 4, programas: [26], metas: [] }, relevancia: 80, evidencia: 'apoya buses eléctricos en ciudades' }, 'La convocatoria apoya buses eléctricos en ciudades.');
+  ok(v2.relevancia === 80 && !v2.revisar, '3b. evidencia literal → relevancia intacta', v2);
+
+  ok(motivo('https://www.c40.org/news/ebus-2027-bis') === 'Duplicado', '4. titular casi igual (similitud > 0,8) → no crea un segundo hallazgo', r.descartes);
+  ok(r.hallazgos.length === 1 && r.hallazgos[0].url === 'https://www.c40.org/news/ebus-2027', '4b. queda un solo hallazgo del llamado', r.hallazgos.map((x) => x.url));
+  ok(/prefiltro/.test(motivo('https://www.c40.org/recipe')), 'el prefiltro descarta lo ajeno al plan sin gastar IA', r.descartes);
+
+  const s = huellaDiaria('190.1.2.3', HOY, 'sal');
+  const repoI = crearRepositorioLocal();
+  const primero = await repoI.registrarInteres!({ clave: 'VG-006', tipo: 'oferta', huella: s });
+  const segundo = await repoI.registrarInteres!({ clave: 'VG-006', tipo: 'oferta', huella: huellaDiaria('190.1.2.3', HOY, 'sal') });
+  const otroDia = huellaDiaria('190.1.2.3', '2026-12-01', 'sal') !== s;
+  ok(primero && !segundo && otroDia, '5. segundo «Me interesa» con la misma huella el mismo día no suma (y la huella cambia al día siguiente)');
+  ok(revisarComentario('escríbeme a ana@correo.com') !== null && revisarComentario('Sirve a los colectivos de Kennedy') === null, '5b. el comentario rechaza correos y acepta texto sin datos personales');
+
+  const bandeja = await h('bandeja_vigia').ejecutar({ vista: 'nuevos_aliados' }, ctx(true));
+  const orgs = (bandeja.datos as { organizaciones: { organizacion: string; intereses: number; posible_nuevo_aliado: boolean }[] }).organizaciones;
+  ok(orgs.some((o) => o.organizacion === 'UNESCO' && o.intereses >= 3 && o.posible_nuevo_aliado), '6. no aliada con 3 o más intereses aparece en «Nuevos aliados potenciales»', orgs.slice(0, 3));
+  const p = calcularPrioridad({ relevancia: 70, esAliado: false, cierre: '2026-12-20' }, 3, HOY);
+  ok(p.total === 70 + 20 + 15 + 10, 'prioridad = relevancia + 10·log2(1+intereses) + nuevo aliado + urgencia', p);
+
+  const crudo = HALLAZGOS_SIMULADOS.find((x) => x.id === 'VG-002')!;
+  const hz = hallazgoDeVigia(crudo);
+  ok(!('motivo' in hz) && hz.aliadoId !== null && hz.pdd.programas.includes(26), '7. el hallazgo trae aliado, programa y objetivo para prellenar el formulario (la traza la prueba la página)', hz);
+
+  const conPalabras = r.hallazgos[0];
+  ok(conPalabras && !conPalabras.conIA && conPalabras.avisos.some((a) => /pendiente de lectura/.test(a)), '8. sin llave de IA la corrida termina con clasificación por palabras y «pendiente de lectura»', conPalabras?.avisos);
+
+  // Un modelo espía registra qué herramientas le ofrece el servidor según haya sesión o no.
+  const ofrecidas = async (sesion: boolean, pregunta: string) => {
+    const vistas = new Set<string>();
+    const espia: ClienteLLM = { disponible: true, proveedores: ['espia'], async completar(p: PeticionLLM) {
+      (p.herramientas ?? []).forEach((x) => vistas.add(x.function.name));
+      if (/Clasificas preguntas/.test(String(p.mensajes[0].content))) return { mensaje: { content: '{"agentes":["analista","oportunidades"],"fuera_de_alcance":false}' }, proveedor: 'espia', modelo: 'espia' };
+      return { mensaje: { content: 'Listo.' }, proveedor: 'espia', modelo: 'espia' };
+    } };
+    await atenderChat({ pregunta, historial: [], contexto: { ruta: '/' }, sesion }, { repo, llm: espia, config: leerConfig(() => undefined, { hoyPorDefecto: HOY }) });
+    return vistas;
+  };
+  const sinSesion = await ofrecidas(false, '¿Qué fondos hay para el programa 26 del plan de desarrollo?');
+  const conSesion = await ofrecidas(true, '¿Qué organizaciones no aliadas pide más la ciudadanía en la bandeja del vigía?');
+  ok(sinSesion.has('buscar_hallazgos') && !sinSesion.has('bandeja_vigia'), '9. sin sesión: buscar_hallazgos sí se ofrece al modelo y bandeja_vigia no', [...sinSesion]);
+  ok(conSesion.has('bandeja_vigia'), '9b. con sesión: bandeja_vigia se ofrece al Analista', [...conSesion]);
+  const busq = await h('buscar_hallazgos').ejecutar({ programa: ['movilidad sostenible'], solo_abiertas: true }, ctx(false));
+  ok((busq.tarjetas ?? []).some((t) => t.tipo === 'hallazgo') && busq.enlaces?.[0].to === '/oportunidades', 'buscar_hallazgos sin sesión devuelve tarjetas y no enlaza a la bandeja', busq.datos);
+  const reg = await h('registrar_interes').ejecutar({ id: 'VG-006' }, ctx(false));
+  ok(reg.tarjetas?.[0]?.tipo === 'hallazgo' && (reg.tarjetas[0] as { confirmarInteres?: boolean }).confirmarInteres === true, 'registrar_interes no registra: devuelve la tarjeta para que la persona confirme');
 }
 
 if (process.argv.includes('--vivo')) {

@@ -65,4 +65,6 @@ export interface Interaccion {
   avance: string;
   flujo: EstadoFlujo;
   historial: EventoHistorial[];
+  /** Si nació de un hallazgo del Vigía (para medir cuánto de lo encontrado termina en relación real). */
+  origen?: { tipo: 'hallazgo'; id: string };
 }

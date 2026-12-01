@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/ui';
 import {
@@ -9,6 +9,7 @@ import {
 import type { AporteAliado, Interaccion } from '../../data/types';
 import { aCop, cop, hoyISO, norm } from '../../lib/format';
 import { puedeEditar, useStore } from '../../state/store';
+import { accionHallazgo } from '../../state/vigiaStore';
 
 type Errores = Partial<Record<keyof Interaccion, string>>;
 const MAX = 2000;
@@ -60,6 +61,8 @@ export default function InteraccionForm() {
   const nav = useNavigate();
   const { toast, node: toastNode } = useToast();
   const existente = id ? interacciones.find((i) => i.id === id) : undefined;
+  // Borrador prellenado desde la bandeja del Vigía («Convertir en interacción»)
+  const prellenado = (useLocation().state as { prellenado?: Partial<Interaccion> } | null)?.prellenado;
 
   const [f, setF] = useState<Interaccion>(() =>
     existente
@@ -69,6 +72,7 @@ export default function InteraccionForm() {
           tipoAccion: '', tipoColaboracion: '', nombre: '', descripcion: '', esAplicacion: false, tipoInstrumento: 'Sin tipo de instrumento',
           estado: '', formalizacion: '', fechaInicio: '', fechaFin: '', objetivoPDD: '', programa: '', politica: '', ods: '', avance: '',
           flujo: 'BORRADOR', historial: [],
+          ...(id ? {} : prellenado),
         },
   );
   const [intento, setIntento] = useState(false);
@@ -121,6 +125,7 @@ export default function InteraccionForm() {
       acciones.push('Envió a revisión de la Consejería');
     }
     guardarInteraccion(reg, acciones);
+    if (nueva && reg.origen?.tipo === 'hallazgo') accionHallazgo(reg.origen.id, { estado: 'convertido', interaccionId: reg.id }, `Convirtió en la interacción ${reg.id}`, usuario.nombre);
     nav(`/app/interacciones/${reg.id}`, { state: { msg: enviar ? 'Interacción enviada a revisión de la Consejería.' : 'Cambios guardados.' } });
   };
 
