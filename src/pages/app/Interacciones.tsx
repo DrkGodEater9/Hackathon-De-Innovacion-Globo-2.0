@@ -45,14 +45,16 @@ export default function Interacciones() {
       <div className="page-head">
         <div>
           <h1>Interacciones</h1>
-          <p className="muted" style={{ margin: 0 }}>Todas las entidades distritales · {num(items.length)} registros</p>
+          <p className="muted" style={{ margin: 0 }}>Todas las entidades distritales · {num(items.length)} registros{!usuario && ' · Consulta pública: para registrar o modificar hay que iniciar sesión'}</p>
         </div>
-        <div className="row">
-          <button className="btn btn-secondary" onClick={() => exportarExcel(ordenadas, 'globo_interacciones')}>
-            <Icon name="download" size={18} /> Exportar {num(ordenadas.length)} a Excel
-          </button>
-          <Link to="/app/interacciones/nueva" className="btn btn-primary"><Icon name="plus" size={18} /> Nueva interacción</Link>
-        </div>
+        {usuario && (
+          <div className="row">
+            <button className="btn btn-secondary" onClick={() => exportarExcel(ordenadas, 'globo_interacciones')}>
+              <Icon name="download" size={18} /> Exportar {num(ordenadas.length)} a Excel
+            </button>
+            <Link to="/app/interacciones/nueva" className="btn btn-primary"><Icon name="plus" size={18} /> Nueva interacción</Link>
+          </div>
+        )}
       </div>
 
       <ConFiltros panel={
@@ -101,7 +103,7 @@ export default function Interacciones() {
                       <tr key={i.id}>
                         <td style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{i.id}</td>
                         <td style={{ minWidth: 240 }}>
-                          <Link to={`/app/interacciones/${i.id}`} className="row-link">{i.nombre}</Link>
+                          <Link to={`/interacciones/${i.id}`} className="row-link">{i.nombre}</Link>
                           <span className="cell-sub">{aliadoPorId.get(i.aliados[0]?.aliadoId)?.nombre}{i.aliados.length > 1 ? ` y ${i.aliados.length - 1} más` : ''}{valor > 0 ? ` · ${cop(valor, true)}` : ''}</span>
                         </td>
                         <td><abbr title={entidadPorId.get(i.entidadId)?.nombre} style={{ textDecoration: 'none' }}>{entidadPorId.get(i.entidadId)?.sigla}</abbr></td>
@@ -109,7 +111,7 @@ export default function Interacciones() {
                         <td style={{ whiteSpace: 'nowrap' }}>{fecha(i.fechaRegistro)}</td>
                         <td><FlujoChip flujo={i.flujo} /><span className="cell-sub">{i.estado}</span></td>
                         <td style={{ whiteSpace: 'nowrap' }}>
-                          <Link to={`/app/interacciones/${i.id}`} className="btn btn-ghost btn-sm btn-icon" aria-label={`Ver ${i.id}`} title="Ver detalle"><Icon name="eye" size={18} /></Link>
+                          <Link to={`/interacciones/${i.id}`} className="btn btn-ghost btn-sm btn-icon" aria-label={`Ver ${i.id}`} title="Ver detalle"><Icon name="eye" size={18} /></Link>
                           {puedeEditar(i, usuario) && (
                             <Link to={`/app/interacciones/${i.id}/editar`} className="btn btn-ghost btn-sm btn-icon" aria-label={`Editar ${i.id}`} title="Editar"><Icon name="edit" size={18} /></Link>
                           )}

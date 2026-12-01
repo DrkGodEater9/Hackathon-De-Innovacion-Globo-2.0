@@ -9,7 +9,13 @@ dist
 .env.*
 !.env.example
 
-# Paquete generado para las Edge Functions (npm run supabase:construir)
+# Backend de Google Apps Script: gas/Code.js se genera con npm run gas:construir (no se sube)
+gas/Code.js
+# clasp: el ID del proyecto de Apps Script es de cada persona, y .clasprc.json guarda su sesión
+.clasp.json
+.clasprc.json
+
+# Paquete generado para las Edge Functions de Supabase (alternativa archivada, ver supabase/README.md)
 supabase/functions/_compartido/agente.bundle.js
 supabase/.temp
 supabase/.branches

@@ -133,7 +133,7 @@ function TarjetaHallazgo({ h, onConvertir, mostrarComentarios }: { h: Fila; onCo
       <div className="hz-actions">
         <a href={h.url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">Fuente oficial <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span></a>
         {h.rev.estado === 'convertido' && h.rev.interaccionId ? (
-          <Link to={`/app/interacciones/${h.rev.interaccionId}`} className="btn btn-secondary btn-sm"><Icon name="eye" size={16} /> Ver interacción {h.rev.interaccionId}</Link>
+          <Link to={`/interacciones/${h.rev.interaccionId}`} className="btn btn-secondary btn-sm"><Icon name="eye" size={16} /> Ver interacción {h.rev.interaccionId}</Link>
         ) : !cerrado && (
           <>
             <button className="btn btn-primary btn-sm" onClick={() => onConvertir(h)}><Icon name="plus" size={16} /> Convertir en interacción</button>

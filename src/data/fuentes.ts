@@ -2,6 +2,8 @@
 // Se usan para: (1) dar a cada noticia simulada un enlace a la página oficial real del organismo relacionado,
 // (2) la lista de dominios que el asistente puede mostrar. Verificar y ampliar con la Consejería.
 
+import { anfitrion } from '../lib/anfitrion';
+
 export const SITIOS_OFICIALES: Record<string, string> = {
   'AECID Agencia Española de Cooperación': 'https://www.aecid.es',
   'AFD Agencia Francesa de Desarrollo': 'https://www.afd.fr',
@@ -33,5 +35,5 @@ export const CANCILLERIA = { nombre: 'Cancillería de Colombia', url: 'https://w
 
 /** Dominios cuyos enlaces puede mostrar el asistente, además de los que vienen en las tarjetas. */
 export const DOMINIOS_PERMITIDOS = [
-  ...new Set([...Object.values(SITIOS_OFICIALES), PORTAL_BOGOTA.url, CANCILLERIA.url, 'https://news.un.org'].map((u) => new URL(u).hostname.replace(/^www\./, ''))),
+  ...new Set([...Object.values(SITIOS_OFICIALES), PORTAL_BOGOTA.url, CANCILLERIA.url, 'https://news.un.org'].map((u) => anfitrion(u)!)),
 ];

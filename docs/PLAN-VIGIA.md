@@ -1,6 +1,6 @@
 # Plan de implementación · Vigía internacional de GLOBO
 
-Documento de trabajo del equipo. Estado: **fase A implementada (demo local) y fase B escrita sin desplegar**. Complementa [PLAN-CHATBOT.md](PLAN-CHATBOT.md).
+Documento de trabajo del equipo. Estado: **fase A implementada (demo local); la fase B se implementó sobre Google Apps Script + Sheets (ver [../gas/README.md](../gas/README.md)) y está probada en simulación, sin desplegar**. Supabase quedó archivado. Complementa [PLAN-CHATBOT.md](PLAN-CHATBOT.md).
 
 ## Estado de la implementación
 
@@ -77,6 +77,8 @@ Botón en Actualidad, Oportunidades y el chat, sin sesión. Pregunta opcional de
 Vistas: priorizado por IA, priorizado por la ciudadanía, nuevos aliados potenciales y filtros laterales por objetivo, programa, meta, sector, tipo y cierre. Acciones con trazabilidad: descartar (con motivo), marcar revisado, asignar a una entidad, **convertir en interacción** (formulario prellenado; la interacción guarda `origen`) y publicar en el boletín.
 
 ## 7. Empalme con los datos actuales
+
+> **Actualización (Apps Script):** donde este apartado dice «tabla» o SQL, en producción es una **pestaña de la hoja `GLOBO_DB`** con el mismo nombre y las mismas columnas (`agente/repositorio/hojas.ts` define los esquemas; los arreglos y objetos se guardan como JSON en la celda). La corrida es `vigiaCorrida()` (activadores ~6:00 y ~13:00); `interes` es la acción `interes` de la aplicación web, con un voto por persona y día (huella = SHA-256 de identificador anónimo + día + sal). Las migraciones SQL de `supabase/` quedan como referencia del esquema. La pestaña `vigia_corridas` suma `llamadas_http`, `duracion_s` y `cortada` para vigilar la cuota de Apps Script.
 
 Se agregan columnas a `noticias` y `ofertas` (origen, programa, metas, organización, es_aliado, relevancia, justificación, evidencia, estado_revision) y las tablas `vigia_corridas` y `hallazgos_historial`. El boletín y las noticias existentes se reclasifican con `npm run vigia:reclasificar`. En modo local, `src/data/vigia.ts` trae hallazgos simulados con la misma forma y el interés se guarda en `localStorage`.
 

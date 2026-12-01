@@ -93,8 +93,8 @@ export default function InteraccionForm() {
   }, [f.nombre, f.entidadId, f.id, interacciones]);
 
   if (!usuario) return null;
-  if (id && !existente) return <Navigate to="/app/interacciones" replace />;
-  if (existente && !puedeEditar(existente, usuario)) return <Navigate to={`/app/interacciones/${existente.id}`} replace />;
+  if (id && !existente) return <Navigate to="/interacciones" replace />;
+  if (existente && !puedeEditar(existente, usuario)) return <Navigate to={`/interacciones/${existente.id}`} replace />;
 
   const estadoSeccion = (idx: number) => {
     const malos = SECCIONES[idx].campos.filter((c) => errores[c]);
@@ -126,7 +126,7 @@ export default function InteraccionForm() {
     }
     guardarInteraccion(reg, acciones);
     if (nueva && reg.origen?.tipo === 'hallazgo') accionHallazgo(reg.origen.id, { estado: 'convertido', interaccionId: reg.id }, `Convirtió en la interacción ${reg.id}`, usuario.nombre);
-    nav(`/app/interacciones/${reg.id}`, { state: { msg: enviar ? 'Interacción enviada a revisión de la Consejería.' : 'Cambios guardados.' } });
+    nav(`/interacciones/${reg.id}`, { state: { msg: enviar ? 'Interacción enviada a revisión de la Consejería.' : 'Cambios guardados.' } });
   };
 
   const agregarAliado = () => {
@@ -155,7 +155,7 @@ export default function InteraccionForm() {
   return (
     <>
       <nav className="breadcrumb" aria-label="Ruta de navegación">
-        <Link to="/app/interacciones">Interacciones</Link> / {existente ? `Editar ${existente.id}` : 'Nueva interacción'}
+        <Link to="/interacciones">Interacciones</Link> / {existente ? `Editar ${existente.id}` : 'Nueva interacción'}
       </nav>
       <div className="page-head">
         <div>
@@ -187,7 +187,7 @@ export default function InteraccionForm() {
               {duplicado && (
                 <div className="notice notice-warn" style={{ marginTop: 8 }}>
                   <Icon name="alert" />
-                  <span>Posible duplicado: ya existe <Link to={`/app/interacciones/${duplicado.id}`}>{duplicado.id} · {duplicado.nombre}</Link> en tu entidad.</span>
+                  <span>Posible duplicado: ya existe <Link to={`/interacciones/${duplicado.id}`}>{duplicado.id} · {duplicado.nombre}</Link> en tu entidad.</span>
                 </div>
               )}
             </div>
@@ -374,7 +374,7 @@ export default function InteraccionForm() {
         </>)}
 
         <div className="card card-pad row" style={{ marginTop: 16, position: 'sticky', bottom: 12, zIndex: 5, boxShadow: 'var(--shadow-2)' }}>
-          <Link to={existente ? `/app/interacciones/${existente.id}` : '/app/interacciones'} className="btn btn-ghost">Cancelar</Link>
+          <Link to={existente ? `/interacciones/${existente.id}` : '/interacciones'} className="btn btn-ghost">Cancelar</Link>
           <span className="spacer" />
           <button type="button" className="btn btn-secondary" onClick={() => guardar(false)}>
             <Icon name="check" size={18} /> {existente && existente.flujo !== 'BORRADOR' && existente.flujo !== 'DEVUELTA' ? 'Guardar cambios' : 'Guardar borrador'}

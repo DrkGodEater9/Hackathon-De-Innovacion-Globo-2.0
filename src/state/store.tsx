@@ -106,6 +106,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (accion: string, comentario?: string): EventoHistorial => ({
       fecha: new Date().toISOString().slice(0, 19),
       usuario: usuario?.nombre ?? 'Sistema',
+      entidadId: usuario?.entidadId,
       accion,
       comentario: comentario || undefined,
     }),

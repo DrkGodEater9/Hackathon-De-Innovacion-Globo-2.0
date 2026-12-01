@@ -1,7 +1,10 @@
 import { MONEDAS } from '../data/catalogos';
 import type { Interaccion } from '../data/types';
 
-const nf = new Intl.NumberFormat('es-CO');
+// Intl puede faltar en Google Apps Script: sin él se usa un formato simple con punto de miles.
+const nf: { format(n: number): string } = typeof Intl !== 'undefined'
+  ? new Intl.NumberFormat('es-CO')
+  : { format: (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') };
 export const num = (n: number) => nf.format(n);
 
 export function cop(n: number, compact = false) {

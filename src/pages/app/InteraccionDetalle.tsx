@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { Dialog, FlujoChip, useToast, WorkflowSteps } from '../../components/ui';
 import { aliadoPorId, entidadPorId, nombrePais } from '../../data/catalogos';
 import { ROLES } from '../../data/types';
+import { actorPublico } from '../../lib/trazabilidad';
 import { aCop, cop, fecha, fechaHora, valorCopInteraccion } from '../../lib/format';
 import { accionesDisponibles, puedeEditar, useStore, type Accion } from '../../state/store';
 
@@ -36,7 +37,7 @@ export default function InteraccionDetalle() {
       <div className="card empty">
         <Icon name="search" size={32} />
         <p>No encontramos la interacción {id}.</p>
-        <Link to="/app/interacciones" className="btn btn-secondary">Volver al listado</Link>
+        <Link to="/interacciones" className="btn btn-secondary">Volver al listado</Link>
       </div>
     );
   }
@@ -56,7 +57,7 @@ export default function InteraccionDetalle() {
 
   return (
     <>
-      <nav className="breadcrumb" aria-label="Ruta de navegación"><Link to="/app/interacciones">Interacciones</Link> / {i.id}</nav>
+      <nav className="breadcrumb" aria-label="Ruta de navegación"><Link to="/interacciones">Interacciones</Link> / {i.id}</nav>
       <div className="page-head">
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="row" style={{ gap: 8, marginBottom: 8 }}>
@@ -126,7 +127,7 @@ export default function InteraccionDetalle() {
             </div>
           </section>
 
-          <ContextoEstrategico i={i} todas={interacciones} />
+          <ContextoEstrategico i={i} todas={interacciones} interno={!!usuario} />
 
           <section className="card card-pad">
             <h2 style={{ fontSize: '1.1rem' }}>Entidades distritales</h2>
@@ -161,13 +162,15 @@ export default function InteraccionDetalle() {
 
         <aside className="card card-pad" aria-labelledby="hist-title" style={{ minWidth: 0 }}>
           <h2 id="hist-title" style={{ fontSize: '1.1rem' }}>Trazabilidad</h2>
-          <p className="small muted">Quién hizo cada cambio y cuándo.</p>
+          <p className="small muted">{usuario ? 'Quién hizo cada cambio y cuándo.' : 'Qué rol y entidad hizo cada cambio y cuándo. No se publican nombres de personas.'}</p>
           <ol className="timeline">
             {[...i.historial].reverse().map((h, k) => (
               <li key={k}>
                 <span className="dot" aria-hidden="true" />
                 <strong style={{ display: 'block', fontSize: '0.92rem' }}>{h.accion}</strong>
-                <span className="when">{h.usuario}{h.rol && ` · ${ROLES[h.rol].nombre}`}</span>
+                <span className="when">{usuario
+                  ? <>{h.usuario}{h.rol && ` · ${ROLES[h.rol].nombre}`}</>
+                  : (() => { const a = actorPublico(h, i); return <>{a.rol}{a.entidad && ` · ${a.entidad}`}</>; })()}</span>
                 <span className="when" style={{ display: 'block' }}>{fechaHora(h.fecha)}</span>
                 {h.comentario && <div className="comment">{h.comentario}</div>}
               </li>

@@ -158,7 +158,7 @@ export const estadoOferta = (dias: number): Oferta['estado'] => (dias < 0 ? 'Cer
 export const cierreOferta = (dias: number) =>
   dias < 0 ? 'Ya cerró' : dias <= 7 ? 'En los próximos 7 días' : dias <= 30 ? 'En los próximos 30 días' : dias <= 90 ? 'En 1 a 3 meses' : 'En más de 3 meses';
 
-/** Enriquece una oferta del boletín. Se usa en la página, en el asistente y al cargar ofertas nuevas en Supabase. */
+/** Enriquece una oferta del boletín. Se usa en la página, en el asistente y al cargar ofertas nuevas en las hojas (admin cargar_ofertas). */
 /** Corrige enlaces del boletín: varios vienen como "http://https://…" o sin https. */
 export const normalizarEnlace = (u: string) => u.trim().replace(/^https?:\/\/(?=https?:\/\/)/i, '').replace(/^http:\/\//i, 'https://');
 

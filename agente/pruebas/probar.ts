@@ -19,6 +19,17 @@ import { calcularPrioridad } from '../../src/lib/prioridad.ts';
 import { hallazgoDeVigia, validarClasificacion } from '../../src/lib/vigia.ts';
 import type { ItemRecolectado } from '../vigia/clasificar.ts';
 import { correrVigia } from '../vigia/correr.ts';
+import { NOTICIAS } from '../../src/data/radar.ts';
+import { anfitrion } from '../../src/lib/anfitrion.ts';
+import { enDominio } from '../../src/data/vigia.ts';
+import { correrSincrono, drenar, PromesaSincrona } from '../gas/promesa-sincrona.ts';
+import { crearLimitadorVentana, contadoresEnMemoria } from '../limite.ts';
+import { aCelda, crearAlmacenMemoria, crearRepositorioHojas, deCelda, MAX_CELDA } from '../repositorio/hojas.ts';
+import { filasSemillas } from '../semillas.ts';
+import { vigiaEnHojas } from '../vigia/corrida-hojas.ts';
+import { pausasEnMemoria, type Transporte } from '../llm.ts';
+
+const NOTICIAS_NO_VIGIA = NOTICIAS.filter((n) => n.origen !== 'vigia').length;
 
 let fallas = 0;
 let total = 0;
@@ -90,7 +101,7 @@ console.log('\n3. Herramientas con datos locales');
   ok(dc.total > 0 && dc.filtros_aplicados.includes('Japón') && dc.filtros_aplicados.includes('Año 2025'), `cifras Japón 2025 (escrito sin tilde): ${dc.total}`, dc);
 
   const sinSesion = await atenderHerramientaSesion();
-  ok(sinSesion, 'obtener_interaccion no se ofrece sin sesión');
+  ok(sinSesion, 'perfil_aliado (de sesión) devuelve un error de «inicia sesión» si el modelo lo pide sin sesión');
 
   const id = its[0].id;
   const det = await h('obtener_interaccion').ejecutar({}, ctx(true, { contexto: { ruta: `/app/interacciones/${id}`, entidad: { tipo: 'interaccion', id } } }));
@@ -109,11 +120,11 @@ console.log('\n3. Herramientas con datos locales');
 }
 
 async function atenderHerramientaSesion() {
-  // Un modelo que intenta llamar obtener_interaccion sin sesión debe recibir un error, no datos.
-  const llm = guion([{ herramienta: 'obtener_interaccion', args: { id: '2026-0001' } }, { texto: 'Necesitas iniciar sesión.' }]);
-  const r = await atenderChat({ pregunta: '¿Cuántas interacciones hay y en qué estado está la 2026-0001?', historial: [], contexto: { ruta: '/' }, sesion: false }, { repo, llm, config: leerConfig(() => undefined, { hoyPorDefecto: HOY }) });
+  // Un modelo que intenta llamar una herramienta interna (perfil_aliado) sin sesión debe recibir un error, no datos.
+  const llm = guion([{ herramienta: 'perfil_aliado', args: { nombre: 'BID' } }, { texto: 'Necesitas iniciar sesión.' }]);
+  const r = await atenderChat({ pregunta: '¿Cómo vamos con el BID?', historial: [], contexto: { ruta: '/' }, sesion: false }, { repo, llm, config: leerConfig(() => undefined, { hoyPorDefecto: HOY }) });
   const tool = llm.vistos.flat().find((m) => m.role === 'tool');
-  return !!tool && /iniciar sesi/.test(tool.content) && !r.tarjetas?.some((t) => t.tipo === 'interaccion');
+  return !!tool && /iniciar sesi/.test(tool.content) && !r.tarjetas?.some((t) => t.tipo === 'aliado');
 }
 
 /** Modelo simulado: sigue un guion de pasos (llamar herramienta o responder texto). */
@@ -248,6 +259,248 @@ console.log('\n6b. Vigía internacional (docs/PLAN-VIGIA.md §11)');
   ok((busq.tarjetas ?? []).some((t) => t.tipo === 'hallazgo') && busq.enlaces?.[0].to === '/oportunidades', 'buscar_hallazgos sin sesión devuelve tarjetas y no enlaza a la bandeja', busq.datos);
   const reg = await h('registrar_interes').ejecutar({ id: 'VG-006' }, ctx(false));
   ok(reg.tarjetas?.[0]?.tipo === 'hallazgo' && (reg.tarjetas[0] as { confirmarInteres?: boolean }).confirmarInteres === true, 'registrar_interes no registra: devuelve la tarjeta para que la persona confirme');
+}
+
+console.log('\n8. Apps Script: IA con varias llaves y pausas que persisten entre ejecuciones');
+{
+  const cfg = leerConfig((k) => ({ LLM_PROVEEDORES: 'gemini,groq', GEMINI_API_KEY: 'a, b ,a', GEMINI_MODELO: 'm1,m2', GROQ_API_KEY: 'g1', GROQ_MODELO: 'q1' } as Record<string, string | undefined>)[k]);
+  const orden = cfg.proveedores.map((p) => `${p.nombre}:${p.modelo}:k${p.llaveN}`);
+  ok(orden.join(' ') === 'gemini:m1:k0 gemini:m1:k1 gemini:m2:k0 gemini:m2:k1 groq:q1:k0', 'orden de intento: mejor modelo con todas las llaves → siguiente modelo → siguiente proveedor (y sin llaves repetidas)', orden);
+  ok(leerConfig((k) => (k === 'GEMINI_API_KEY' ? '' : undefined)).proveedores.every((p) => p.nombre !== 'gemini'), 'un proveedor sin llaves no se usa');
+
+  const peticion: PeticionLLM = { mensajes: [{ role: 'user', content: 'hola' }] };
+  const respuestaOk = { estado: 200, cabecera: () => null, texto: async () => JSON.stringify({ choices: [{ message: { content: 'ok' } }] }) };
+  const llamadas: string[] = [];
+  const transporte = (reglas: Record<string, number>): Transporte => async (_url, o) => {
+    const llave = (o.cabeceras.Authorization ?? '').replace('Bearer ', '');
+    llamadas.push(llave);
+    const estado = reglas[llave] ?? 200;
+    return estado === 200 ? respuestaOk : { estado, cabecera: (n) => (n === 'retry-after' ? '90' : null), texto: async () => '{}' };
+  };
+  const dosLlaves = [0, 1].map((n) => ({ nombre: 'g', url: 'https://x', modelo: 'm', apiKey: ['A', 'B'][n], llaveN: n }));
+  let reloj = 1_000_000;
+  const pausas = pausasEnMemoria(); // hace el papel de CacheService: sobrevive entre «ejecuciones»
+  const ejecucion = () => crearClienteLLM(dosLlaves, 1000, { transporte: transporte({ A: 429 }), pausas, ahora: () => reloj });
+
+  const r1 = await ejecucion().completar(peticion);
+  ok(r1.mensaje.content === 'ok' && llamadas.join() === 'A,B', 'si la llave A responde 429, la B atiende la MISMA petición', llamadas);
+  await ejecucion().completar(peticion); // cliente nuevo = ejecución nueva
+  ok(llamadas.join() === 'A,B,B', 'la llave A sigue en pausa en la ejecución siguiente (no se vuelve a golpear)', llamadas);
+  reloj += 91_000; // venció el retry-after de 90 s
+  await ejecucion().completar(peticion);
+  ok(llamadas.slice(3).join() === 'A,B', 'pasado el retry-after, la llave A se vuelve a intentar', llamadas);
+  ok(pausas.obtener('g:m:k0') !== undefined && pausas.obtener('g:m:k0:' + 'A') === undefined, 'la pausa se guarda por modelo y posición de llave, nunca con la llave');
+
+  // Saturación (503): afecta a todas las llaves del modelo, no solo a una
+  llamadas.length = 0;
+  const modelos = [{ ...dosLlaves[0], modelo: 'm1' }, { ...dosLlaves[1], modelo: 'm1' }, { ...dosLlaves[0], modelo: 'm2' }];
+  const pausas2 = pausasEnMemoria();
+  const llamadasModelo: string[] = [];
+  const tModelo: Transporte = async (_u, o) => {
+    const cuerpo = JSON.parse(o.cuerpo) as { model: string };
+    llamadasModelo.push(cuerpo.model);
+    return cuerpo.model === 'm1' ? { estado: 503, cabecera: () => null, texto: async () => 'saturado' } : respuestaOk;
+  };
+  const cm = () => crearClienteLLM(modelos, 1000, { transporte: tModelo, pausas: pausas2, ahora: () => reloj });
+  await cm().completar(peticion);
+  const primera = llamadasModelo.length;
+  await cm().completar(peticion);
+  ok(llamadasModelo.slice(primera).join() === 'm2', 'un 503 pone en pausa el modelo para TODAS sus llaves: la siguiente ejecución va directo al otro modelo', llamadasModelo);
+
+  // Un solo modelo saturado: reintenta una vez tras una pausa (inyectable, sin esperar de verdad)
+  const dormidas: number[] = [];
+  let intento = 0;
+  const unico = crearClienteLLM([dosLlaves[0]], 1000, {
+    transporte: async () => (++intento === 1 ? { estado: 503, cabecera: () => null, texto: async () => 'saturado' } : respuestaOk),
+    dormir: async (ms) => { dormidas.push(ms); },
+  });
+  ok((await unico.completar(peticion)).mensaje.content === 'ok' && dormidas.join() === '1500', 'la espera de reintento es inyectable (en Apps Script: Utilities.sleep)', dormidas);
+  const proveedoresUnicos = crearClienteLLM([...dosLlaves, { ...dosLlaves[0], modelo: 'm2' }], 1000).proveedores;
+  ok(proveedoresUnicos.join() === 'g:m,g:m2', '«proveedores» lista un modelo una sola vez aunque tenga varias llaves', proveedoresUnicos);
+  let precargas = 0;
+  await crearClienteLLM(dosLlaves, 1000, { transporte: transporte({}), pausas: { ...pausasEnMemoria(), precargar: () => { precargas++; } } }).completar(peticion);
+  ok(precargas === 1, 'el almacén de pausas se precarga una sola vez por consulta (una lectura de CacheService, no una por modelo)');
+}
+
+console.log('\n9. Apps Script: hojas de cálculo (esquemas, celdas y repositorio)');
+{
+  ok(aCelda('=HYPERLINK("http://malo")', 'texto') === `'=HYPERLINK("http://malo")` && aCelda('+57', 'texto') === `'+57` && aCelda('normal', 'texto') === 'normal', 'el texto que empieza con = + - @ se guarda neutralizado (nunca como fórmula)');
+  const raros = ['=SUMA(1)', '+57 300', '-algo', '@usuario', 'texto normal', '', '\'=ya con apóstrofo', "''=dos", "'solo apóstrofo", "'"];
+  ok(raros.every((s) => deCelda(aCelda(s, 'texto'), 'textoNulo') === (s === '' ? null : s)), 'neutralizar y recuperar devuelve el texto original', raros.map((s) => deCelda(aCelda(s, 'texto'), 'textoNulo')));
+  ok(deCelda('', 'jsonLista') instanceof Array && deCelda('', 'json') === null && deCelda('', 'textoNulo') === null && deCelda('', 'texto') === '' && deCelda('', 'numero') === null && deCelda('', 'boolNulo') === null && deCelda('', 'bool') === false, 'las celdas vacías vuelven al valor correcto de cada tipo');
+  let lanzo = false;
+  try { aCelda({ x: 'a'.repeat(MAX_CELDA) }, 'json', 'datos'); } catch (e) { lanzo = /límite de una celda/.test((e as Error).message); }
+  ok(lanzo, 'un valor que no cabe en una celda de Sheets falla con un mensaje claro (no se corta en silencio)');
+
+  const almacen = crearAlmacenMemoria(() => '2026-12-01T10:00:00.000Z');
+  almacen.upsert('ofertas', [{ id: 'OF-1', nombre: 'Beca =X', descripcion: 'd', tipo: 'Premios', cierre: '2027-01-15', url: 'https://x.org', paises: ['840'], nivel: ['Maestría'], es_aliado: true, relevancia: 55 }]);
+  almacen.upsert('ofertas', [{ id: 'OF-1', relevancia: 80 }]);
+  const [f] = almacen.leer('ofertas');
+  ok(f.nombre === 'Beca =X' && f.relevancia === 80 && (f.paises as string[])[0] === '840' && f.es_aliado === true && f.actualizado_en === '2026-12-01T10:00:00.000Z', 'una actualización parcial conserva el resto de la fila y se sella con actualizado_en', f);
+  almacen.insertar('intereses', [{ hallazgo_tipo: 'oferta', hallazgo_id: 'OF-1', huella: 'h1' }, { hallazgo_tipo: 'oferta', hallazgo_id: 'OF-1', huella: 'h2' }]);
+  ok(almacen.leer('intereses').map((x) => x.id).join() === '1,2' && almacen.leer('intereses')[0].creado_en === '2026-12-01T10:00:00.000Z', 'las tablas con identidad numeran solas y llenan creado_en');
+  ok(almacen.actualizar('ofertas', 'OF-1', { financiacion: 'Con financiación o premio' }) && !almacen.actualizar('ofertas', 'NO-EXISTE', {}), 'actualizar devuelve false si la fila no existe');
+
+  const local = crearRepositorioLocal();
+  const sembrado = crearAlmacenMemoria();
+  const semillas = filasSemillas();
+  for (const t of ['fuentes', 'ofertas', 'noticias', 'interacciones'] as const) sembrado.upsert(t, semillas[t]);
+  const hojas = crearRepositorioHojas(sembrado);
+  const ofLocal = (await local.ofertas()).filter((o) => o.origen !== 'vigia' && o.f);
+  const ofHojas = await hojas.ofertas();
+  ok(ofHojas.length === ofLocal.length && ofHojas.every((o) => o.n && o.u && o.f), `el repositorio de hojas devuelve las mismas ofertas que el local (${ofHojas.length})`, { local: ofLocal.length, hojas: ofHojas.length });
+  const o1 = ofHojas.find((o) => o.nivel.length) ?? ofHojas[0];
+  const o2 = ofLocal.find((o) => o.id === o1.id)!;
+  ok(JSON.stringify([o1.nivel, o1.paises, o1.publico, o1.temas, o1.aliadoIds]) === JSON.stringify([o2.nivel, o2.paises, o2.publico, o2.temas, o2.aliadoIds]), 'las listas (nivel, países, público, temas, aliados) sobreviven al viaje por las celdas');
+  const itL = await local.interacciones();
+  const itH = await hojas.interacciones();
+  ok(itH.length === 4061 && itL.length === 4061 && itH.every((i) => JSON.stringify(i) === JSON.stringify(itL.find((x) => x.id === i.id))), 'las 4.061 interacciones vuelven idénticas desde la columna «datos» (y generarInteracciones() da lo mismo en cada llamada)');
+  ok((await hojas.noticias()).length === NOTICIAS_NO_VIGIA, 'las noticias sembradas vuelven completas');
+  ok((await hojas.hallazgos('2026-11-30')).some((h) => h.origen === 'boletin'), 'los hallazgos se arman desde las hojas');
+  const voto = { clave: 'OF-1', tipo: 'oferta' as const, huella: 'hx' };
+  ok((await hojas.registrarInteres!(voto)) === true && (await hojas.registrarInteres!(voto)) === false && (await hojas.registrarInteres!({ ...voto, huella: 'hy' })) === true, 'un voto por hallazgo y huella: el segundo es rechazado');
+  ok((await hojas.intereses()).get('OF-1')?.total === 2, 'los conteos de interés salen de la hoja');
+
+  const sumas = filasSemillas();
+  ok(sumas.fuentes.filter((x) => x.activa).length === 1 && sumas.fuentes.filter((x) => x.activa).every((x) => x.verificada_por), 'solo la fuente que el equipo ya tenía activa nace activa y verificada; las demás esperan a la Consejería');
+  ok(!sumas.noticias.some((n) => n.origen === 'vigia') && !sumas.ofertas.some((o) => o.origen === 'vigia'), 'las semillas no suben los hallazgos SIMULADOS del Vigía');
+}
+
+console.log('\n10. Apps Script: promesa síncrona, límite de uso y dominios');
+{
+  const r: unknown[] = [];
+  PromesaSincrona.resolve(1).then((v) => v + 1).then((v) => { r.push(v); });
+  const orden: string[] = [];
+  PromesaSincrona.resolve().then(() => orden.push('b'));
+  orden.push('a');
+  drenar();
+  ok(r[0] === 2 && orden.join() === 'a,b', 'las continuaciones se ejecutan después del código actual y al vaciar la cola');
+  ok(correrSincrono(() => PromesaSincrona.all([1, PromesaSincrona.resolve(2), new PromesaSincrona<number>((res) => res(3))]).then((v) => v.join())) === '1,2,3', 'Promise.all');
+  const st = correrSincrono(() => PromesaSincrona.allSettled([PromesaSincrona.resolve(1), PromesaSincrona.reject(new Error('x'))]));
+  ok(st.map((x) => x.status).join() === 'fulfilled,rejected', 'Promise.allSettled');
+  ok(correrSincrono(() => PromesaSincrona.reject<string>('mal').catch((e) => `capturado ${e}`)) === 'capturado mal', 'catch');
+  let finalizo = false;
+  correrSincrono(() => PromesaSincrona.resolve(1).finally(() => { finalizo = true; }));
+  ok(finalizo, 'finally');
+  let propagado = '';
+  try { correrSincrono(() => PromesaSincrona.resolve().then(() => { throw new Error('boom'); })); } catch (e) { propagado = (e as Error).message; }
+  ok(propagado === 'boom', 'correrSincrono lanza el error de la operación');
+  ok(correrSincrono(() => PromesaSincrona.resolve(PromesaSincrona.resolve(PromesaSincrona.resolve(7)))) === 7, 'una promesa resuelta con otra promesa se aplana');
+  let p: PromesaSincrona<number> = PromesaSincrona.resolve(0);
+  for (let i = 0; i < 50_000; i++) p = p.then((v) => v + 1);
+  ok(correrSincrono(() => p) === 50_000, 'una cadena de 50.000 pasos no desborda la pila (la cola se vacía en un bucle)');
+  let pendiente = '';
+  try { correrSincrono(() => new Promise<void>(() => {})); } catch (e) { pendiente = (e as Error).message; }
+  ok(/quedó pendiente/.test(pendiente), 'si queda algo pendiente (asincronía real) falla con un mensaje claro, no se cuelga');
+
+  let t = 5_000_000;
+  const permitir = crearLimitadorVentana(contadoresEnMemoria(), () => t);
+  const dentro = [1, 2, 3, 4].map(() => permitir('persona', 3, 600));
+  ok(dentro.join() === 'true,true,true,false', 'límite por ventana: 3 permitidos y el cuarto no');
+  ok(permitir('otra-persona', 3, 600) === true, 'el límite es por identificador');
+  t += 601_000;
+  ok(permitir('persona', 3, 600) === true, 'una ventana nueva vuelve a dar cupo');
+
+  ok(anfitrion('https://www.C40.org/news?x=1') === 'c40.org' && anfitrion('https://c40.org:8443/') === 'c40.org' && anfitrion('ftp://c40.org') === null && anfitrion('no es url') === null, 'anfitrion() lee el dominio sin la clase URL');
+  ok(anfitrion('https://c40.org@sitio-malo.com/x') === null && anfitrion('https://sitio-malo.com/?r=c40.org') === 'sitio-malo.com', 'un usuario en la URL (c40.org@sitio-malo.com) no engaña a la lista blanca');
+  ok(enDominio('https://sub.c40.org/x', ['c40.org']) && !enDominio('https://c40.org.sitio-malo.com/x', ['c40.org']) && !enDominio('http://c40.org/x', ['c40.org']) && !enDominio('https://notc40.org/x', ['c40.org']), 'enDominio: acepta subdominios y rechaza dominios parecidos, http y usuarios');
+}
+
+console.log('\n11. Apps Script: corrida del Vigía sobre hojas');
+{
+  const fuenteBase = { id: 1, nombre: 'Noticias ONU', categoria: 'multilateral', tipo: 'rss', url: 'https://news.un.org/feed.xml', dominios: ['news.un.org'], produce: ['noticia'], idioma: 'es', activa: true } as unknown as FuenteVigia;
+  const rss = (items: string[]) => `<rss><channel>${items.join('')}</channel></rss>`;
+  const hoyRfc = new Date(`${HOY}T12:00:00Z`).toUTCString();
+  const item = (titulo: string, enlace: string, d: string) => `<item><title>${titulo}</title><link>${enlace}</link><description>${d}</description><pubDate>${hoyRfc}</pubDate></item>`;
+  const xml = rss([
+    item('Ciudades de América Latina fortalecen su resiliencia climática', 'https://news.un.org/es/story/1', 'Programa para que las ciudades de América Latina adapten su infraestructura al cambio climático y reduzcan emisiones.'),
+    item('Oferta engañosa', 'https://sitio-malo.example.com/2', 'Fondos para ciudades de América Latina.'),
+    item('Receta de ajiaco', 'https://news.un.org/es/story/3', 'Una sopa deliciosa.'),
+  ]);
+  const almacen = crearAlmacenMemoria();
+  almacen.upsert('fuentes', [
+    { id: 1, nombre: 'Noticias ONU', categoria: 'multilateral', tipo: 'rss', url: fuenteBase.url, dominios: ['news.un.org'], produce: ['noticia'], idioma: 'es', activa: true, verificada_por: 'Consejería', max_por_corrida: 10 },
+    { id: 2, nombre: 'Sin verificar', categoria: 'multilateral', tipo: 'rss', url: 'https://otra.org/feed', dominios: ['otra.org'], produce: ['noticia'], idioma: 'es', activa: false },
+    { id: 3, nombre: 'Activa sin verificar', categoria: 'multilateral', tipo: 'rss', url: 'https://tercera.org/feed', dominios: ['tercera.org'], produce: ['noticia'], idioma: 'es', activa: true },
+  ]);
+  const pedidas: string[][] = [];
+  const traerVarios = (urls: string[]) => { pedidas.push(urls); return urls.map(() => xml); };
+  const r = await vigiaEnHojas({ almacen, llm: sinIA, traerVarios, hoy: HOY, maxIA: 40, llamadasHttp: () => 1 });
+  ok(pedidas.length === 1 && pedidas[0].join() === fuenteBase.url, 'solo se leen las fuentes activas Y verificadas, todas en una sola llamada paralela (fetchAll)', pedidas);
+  ok(r.nuevas === 1 && r.sinIA === 1 && r.conIA === 0 && !r.cortada, 'sin IA, el hallazgo válido se clasifica por palabras', r);
+  ok(r.fuentes[0].descartadas === 2, 'se descarta el enlace fuera de dominio y lo que no pasa el prefiltro', r.fuentes);
+  const nots = almacen.leer('noticias');
+  ok(nots.length === 1 && nots[0].origen === 'vigia' && (nots[0].pdd_programas as number[]).length > 0 && nots[0].estado_revision === 'sin_revisar', 'el hallazgo queda en `noticias` con su programa del plan y «sin revisar»', nots[0]);
+  const corridas = almacen.leer('vigia_corridas');
+  ok(corridas.length === 1 && corridas[0].nuevas === 1 && corridas[0].llamadas_http === 1 && corridas[0].cortada === false, 'se registra la corrida con el gasto de llamadas', corridas[0]);
+  ok(almacen.leer('fuentes').find((x) => x.id === 1)?.ultima_lectura, 'la fuente guarda su última lectura');
+  const r2 = await vigiaEnHojas({ almacen, llm: sinIA, traerVarios, hoy: HOY, maxIA: 40 });
+  ok(r2.nuevas === 0 && almacen.leer('noticias').length === 1, 'una segunda corrida con lo mismo no duplica (misma URL)', r2);
+  const tipoXml = await vigiaEnHojas({ almacen, llm: sinIA, traerVarios: (u) => u.map(() => new Error('HTTP 500')), hoy: HOY, maxIA: 40 });
+  ok(tipoXml.fuentes[0].error === 'HTTP 500' && String(almacen.leer('fuentes').find((x) => x.id === 1)?.ultimo_error) === 'HTTP 500', 'si una fuente falla se anota `ultimo_error` y la corrida sigue', tipoXml.fuentes);
+  const cortada = await correrVigia({
+    fuentes: [{ ...fuenteBase, verificadaPor: 'x' }], leer: async () => [1, 2, 3].map((n) => ({ titulo: `Ciudades del clima ${n}`, enlace: `https://news.un.org/s/${n}`, texto: 'Ciudades de América Latina y cambio climático, adaptación y resiliencia.', fecha: HOY })),
+    llm: sinIA, previos: [], hoy: HOY, maxIA: 40, hayTiempo: (() => { let n = 0; return () => ++n <= 3; })(),
+  });
+  ok(cortada.cortada && cortada.hallazgos.length < 3, 'si se acaba el tiempo la corrida termina con elegancia y lo dice (cortada)', { cortada: cortada.cortada, n: cortada.hallazgos.length });
+}
+
+console.log('\n12. Consulta pública de interacciones en el chat');
+{
+  const its = await repo.interacciones();
+  const NOMBRES = /Enlace [A-Z]|Administrador GLOBO|Usuario GLOBO|"usuario"/;
+  ok(h('buscar_interacciones').acceso === 'publico' && h('obtener_interaccion').acceso === 'publico' && h('cifras_interacciones').acceso === 'publico', 'buscar_interacciones y obtener_interaccion ahora son públicas');
+  const internas = ['perfil_aliado', 'posibles_duplicados', 'semaforo', 'contexto_interaccion', 'reglas_institucionales', 'bandeja_vigia'];
+  ok(internas.every((n) => h(n).acceso === 'sesion'), 'el perfil de aliado, los duplicados, el semáforo y el resto del análisis siguen siendo solo con sesión', internas.filter((n) => h(n).acceso !== 'sesion'));
+
+  const conHistorial = its.find((i) => i.flujo === 'APROBADA' && i.historial.some((x) => x.rol === 'ENLACE_ENTIDAD'))!;
+  const pub = await h('obtener_interaccion').ejecutar({ id: conHistorial.id }, ctx(false));
+  const dPub = pub.datos as { historial: { actor?: string; usuario?: string; accion: string }[] };
+  ok(dPub.historial.length > 0 && dPub.historial.every((x) => typeof x.actor === 'string' && x.actor.includes(' · ') && x.usuario === undefined), 'sin sesión el historial trae «rol · entidad» y ningún nombre', dPub.historial);
+  ok(!NOMBRES.test(JSON.stringify(pub.datos)), 'sin sesión no aparece ningún nombre de persona en todo el detalle');
+  ok(pub.tarjetas?.[0]?.tipo === 'interaccion' && (pub.tarjetas[0] as { enlace: string }).enlace === `/interacciones/${conHistorial.id}`, 'la tarjeta enlaza a la página pública de la interacción');
+  const ses = await h('obtener_interaccion').ejecutar({ id: conHistorial.id }, ctx(true));
+  ok((ses.datos as { historial: { usuario?: string }[] }).historial.every((x) => typeof x.usuario === 'string'), 'con sesión el historial conserva quién hizo cada cambio');
+
+  const devuelta = its.find((i) => i.flujo === 'DEVUELTA')!;
+  const dev = (await h('obtener_interaccion').ejecutar({ id: devuelta.id }, ctx(false))).datos as { ultima_devolucion?: { actor?: string; usuario?: string } };
+  ok(!!dev.ultima_devolucion && dev.ultima_devolucion.actor !== undefined && dev.ultima_devolucion.usuario === undefined, 'la última devolución tampoco expone el nombre (era un camino de filtración)', dev.ultima_devolucion);
+
+  // El navegador puede mandar una copia de la interacción (si se creó en ese navegador): su historial también se limpia
+  const copia = { ...conHistorial, id: '2026-9999', historial: [{ fecha: '2026-12-01T10:00:00', usuario: 'María Pérez', accion: 'Creó la interacción' }] } as typeof conHistorial;
+  const viaContexto = await h('obtener_interaccion').ejecutar({}, ctx(false, { interaccionContexto: copia, contexto: { ruta: '/interacciones/2026-9999', entidad: { tipo: 'interaccion', id: '2026-9999' } } }));
+  ok(!JSON.stringify(viaContexto.datos).includes('María Pérez'), 'un nombre que llegue en la copia que manda el navegador tampoco se devuelve sin sesión');
+
+  const bus = await h('buscar_interacciones').ejecutar({ pais: ['Japón'] }, ctx(false));
+  const dBus = bus.datos as { total: number };
+  ok(dBus.total > 0 && (bus.tarjetas?.length ?? 0) > 0 && !NOMBRES.test(JSON.stringify(bus.datos)) && !!bus.enlaces?.[0].to.startsWith('/interacciones'), `buscar_interacciones sin sesión: ${dBus.total} resultados, tarjetas y enlace al listado público`);
+  const cif = await h('cifras_interacciones').ejecutar({ pais: ['Japón'] }, ctx(false));
+  ok(!!cif.enlaces?.some((e) => e.to.startsWith('/interacciones')), 'las cifras ofrecen el listado también sin sesión');
+
+  // A través del chat completo: el modelo llama a la herramienta sin sesión y recibe datos, no un error
+  const llm = guion([{ herramienta: 'obtener_interaccion', args: { id: conHistorial.id } }, { texto: 'Aquí está.' }]);
+  const r = await atenderChat({ pregunta: `¿En qué estado está la interacción ${conHistorial.id}?`, historial: [], contexto: { ruta: '/' }, sesion: false }, { repo, llm, config: leerConfig(() => undefined, { hoyPorDefecto: HOY }) });
+  const salidaTool = llm.vistos.flat().find((m) => m.role === 'tool')?.content ?? '';
+  ok(!/iniciar sesi/.test(salidaTool) && !NOMBRES.test(salidaTool) && !!r.tarjetas?.some((t) => t.tipo === 'interaccion'), 'por el chat, sin sesión: el modelo recibe el detalle sin nombres y la persona ve la tarjeta');
+
+  // Qué herramientas se le ofrecen al modelo según haya o no sesión
+  const ofrecidas = async (sesion: boolean) => {
+    const vistas = new Set<string>();
+    const espia: ClienteLLM = {
+      disponible: true, proveedores: ['espia'],
+      async completar(p: PeticionLLM) {
+        (p.herramientas ?? []).forEach((x) => vistas.add(x.function.name));
+        if (/Clasificas preguntas/.test(String(p.mensajes[0].content))) return { mensaje: { content: '{"agentes":["interacciones"],"fuera_de_alcance":false}' }, proveedor: 'espia', modelo: 'espia' };
+        return { mensaje: { content: 'Listo.' }, proveedor: 'espia', modelo: 'espia' };
+      },
+    };
+    await atenderChat({ pregunta: '¿Cuántas interacciones hay con Japón?', historial: [], contexto: { ruta: '/' }, sesion }, { repo, llm: espia, config: leerConfig(() => undefined, { hoyPorDefecto: HOY }) });
+    return vistas;
+  };
+  const sin = await ofrecidas(false);
+  const con = await ofrecidas(true);
+  ok(sin.has('buscar_interacciones') && sin.has('obtener_interaccion') && !sin.has('perfil_aliado') && !sin.has('posibles_duplicados'), 'sin sesión se le ofrecen al modelo la búsqueda y el detalle, pero no el perfil de aliado ni los duplicados', [...sin]);
+  ok(con.has('perfil_aliado') && con.has('posibles_duplicados'), 'con sesión se le ofrecen todas', [...con]);
 }
 
 if (process.argv.includes('--vivo')) {

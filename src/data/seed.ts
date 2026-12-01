@@ -31,7 +31,10 @@ function rng(seed: number) {
   };
 }
 
-const r = rng(20261202);
+// Estado del generador: se reinicia al empezar generarInteracciones(), así cada llamada produce LOS MISMOS datos (antes, la segunda
+// llamada en el mismo proceso seguía la secuencia y daba otros). Importa para cargar las semillas en las hojas de Google.
+const SEMILLA = 20261202;
+let r = rng(SEMILLA);
 const pick = <T,>(arr: readonly T[]) => arr[Math.floor(r() * arr.length)];
 function weighted<T>(items: readonly T[], weights: number[]): T {
   const total = weights.reduce((s, w) => s + w, 0);
@@ -155,6 +158,7 @@ function flujoParaIndice(i: number): EstadoFlujo {
 export const TOTAL_SEMILLA = 4061;
 
 export function generarInteracciones(): Interaccion[] {
+  r = rng(SEMILLA);
   const out: Interaccion[] = [];
   const contadorAnio = new Map<string, number>();
   for (let i = 0; i < TOTAL_SEMILLA; i++) {

@@ -54,7 +54,7 @@ export function NoticiaCard({ n, its, compacta = false }: { n: Noticia; its: Int
           {n.origen === 'vigia' && <span className="tag"><Icon name="eye" size={12} /> Vigía internacional</span>}
         </div>
       )}
-      {!compacta && (() => { const i = interesDeNoticia(n); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={n.titular} />; })()}
+      {!compacta && (() => { const i = interesDeNoticia(n); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={n.titular} tipo="noticia" />; })()}
     </article>
   );
 }

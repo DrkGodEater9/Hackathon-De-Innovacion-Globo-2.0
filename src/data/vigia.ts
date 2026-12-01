@@ -1,7 +1,9 @@
-// Vigía internacional · hallazgos SIMULADOS para la demo (modo local, sin Supabase).
+// Vigía internacional · hallazgos SIMULADOS para la demo (modo local, sin backend).
 // Tienen la misma forma que produce el clasificador real (plan §4.1): texto recolectado + salida del modelo.
 // Los títulos y textos son de ejemplo: el enlace lleva al sitio oficial del organismo, nunca a una convocatoria inventada.
 // Este archivo solo contiene datos (no importa nada) para que lo usen la página, el agente y las pruebas.
+
+import { anfitrion, esHttps } from '../lib/anfitrion';
 
 export type TipoHallazgo = 'noticia' | 'oportunidad' | 'evento' | 'premio' | 'red';
 export type SubtipoHallazgo = 'fondo' | 'beca' | 'convocatoria' | 'premio' | 'evento' | 'llamado_red' | 'anuncio' | 'nota';
@@ -199,14 +201,8 @@ export const INTERESES_SIMULADOS: Record<string, { total: number; porPerfil: Rec
 
 /** ¿El enlace es https y pertenece a uno de los dominios autorizados de la fuente? */
 export function enDominio(url: string, dominios: string[]) {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'https:') return false;
-    const host = u.hostname.toLowerCase().replace(/^www\./, '');
-    return dominios.some((d) => host === d || host.endsWith(`.${d}`));
-  } catch {
-    return false;
-  }
+  const host = anfitrion(url);
+  return !!host && esHttps(url) && dominios.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
 /** Hallazgos que pasan las reglas mínimas para publicarse en el radar o en las oportunidades (dominio, relevancia ≥ 30). */

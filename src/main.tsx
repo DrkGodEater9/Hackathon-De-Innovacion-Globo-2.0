@@ -1,6 +1,6 @@
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { PublicLayout } from './components/Chrome';
 import Administracion from './pages/app/Administracion';
 import InteraccionDetalle from './pages/app/InteraccionDetalle';
@@ -32,6 +32,8 @@ const TITULOS: [RegExp, string][] = [
   [/^\/app\/relacionamiento/, '¿Con quién conversar?'],
   [/^\/app\/vigia/, 'Vigía internacional'],
   [/^\/ingresar/, 'Iniciar sesión'],
+  [/^\/interacciones\/.+/, 'Detalle de interacción'],
+  [/^\/interacciones/, 'Interacciones'],
   [/^\/app\/interacciones\/nueva/, 'Nueva interacción'],
   [/^\/app\/interacciones\/.+\/editar/, 'Editar interacción'],
   [/^\/app\/interacciones\/.+/, 'Detalle de interacción'],
@@ -61,6 +63,18 @@ function ConSesion() {
   return P(<div className="container app-main"><Outlet /></div>);
 }
 
+/** Páginas de consulta pública con el mismo marco que las internas. */
+const Publica = (el: JSX.Element) => P(<div className="container app-main">{el}</div>);
+
+/** Las rutas antiguas /app/interacciones… siguen funcionando: llevan a la consulta pública y conservan los filtros. */
+function RedirigirListado() {
+  return <Navigate to={{ pathname: '/interacciones', search: useLocation().search }} replace />;
+}
+function RedirigirDetalle() {
+  const { id } = useParams();
+  return <Navigate to={`/interacciones/${id}`} replace />;
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreProvider>
@@ -76,11 +90,15 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/tipologia" element={P(<Tipologia />)} />
           <Route path="/pais/:iso" element={P(<Pais />)} />
           <Route path="/ingresar" element={P(<Ingresar />)} />
+          {/* Consulta pública: cualquier persona puede ver las interacciones y su trazabilidad. Registrar y modificar exige sesión. */}
+          <Route path="/interacciones" element={Publica(<Interacciones />)} />
+          <Route path="/interacciones/:id" element={Publica(<InteraccionDetalle />)} />
+          {/* Enlaces antiguos: fuera del guard para que también funcionen sin sesión */}
+          <Route path="/app/interacciones" element={<RedirigirListado />} />
+          <Route path="/app/interacciones/:id" element={<RedirigirDetalle />} />
           <Route path="/app" element={<ConSesion />}>
             <Route index element={<Navigate to="/" replace />} />
-            <Route path="interacciones" element={<Interacciones />} />
             <Route path="interacciones/nueva" element={<InteraccionForm key="nueva" />} />
-            <Route path="interacciones/:id" element={<InteraccionDetalle />} />
             <Route path="interacciones/:id/editar" element={<InteraccionForm />} />
             <Route path="reportes" element={<Reportes />} />
             <Route path="relacionamiento" element={<Relacionamiento />} />

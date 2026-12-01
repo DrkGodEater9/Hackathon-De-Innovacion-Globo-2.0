@@ -88,9 +88,9 @@ export function PublicHeader() {
           <NavLink to="/actualidad">Actualidad</NavLink>
           <NavLink to="/indices">Índices</NavLink>
           <NavLink to="/oportunidades">Oportunidades</NavLink>
+          <NavLink to="/interacciones">Interacciones</NavLink>
           {usuario ? (
             <>
-              <NavLink to="/app/interacciones">Interacciones</NavLink>
               <NavLink to="/app/reportes">Reportes</NavLink>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => { nav('/'); salir(); }}>
                 <Icon name="logout" size={16} /> Cerrar sesión

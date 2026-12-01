@@ -33,13 +33,29 @@ function AccionesSesion() {
       <h2 id="acciones-title" style={{ fontSize: '1.1rem' }}>Gestionar interacciones</h2>
       <div className="row">
         <Link to="/app/interacciones/nueva" className="btn btn-primary"><Icon name="plus" size={18} /> Nueva interacción</Link>
-        <Link to="/app/interacciones" className="btn btn-secondary"><Icon name="list" size={18} /> Ver interacciones</Link>
-        <Link to="/app/interacciones?flujo=REVISION_CDRI" className="btn btn-secondary"><Icon name="eye" size={18} /> Revisar ({num(contar('REVISION_CDRI'))})</Link>
-        <Link to="/app/interacciones?flujo=REVISION_ADMIN" className="btn btn-secondary"><Icon name="checkCircle" size={18} /> Aprobar ({num(contar('REVISION_ADMIN'))})</Link>
+        <Link to="/interacciones" className="btn btn-secondary"><Icon name="list" size={18} /> Ver interacciones</Link>
+        <Link to="/interacciones?flujo=REVISION_CDRI" className="btn btn-secondary"><Icon name="eye" size={18} /> Revisar ({num(contar('REVISION_CDRI'))})</Link>
+        <Link to="/interacciones?flujo=REVISION_ADMIN" className="btn btn-secondary"><Icon name="checkCircle" size={18} /> Aprobar ({num(contar('REVISION_ADMIN'))})</Link>
         <Link to="/app/reportes" className="btn btn-secondary"><Icon name="report" size={18} /> Reportes</Link>
         <Link to="/app/vigia" className="btn btn-secondary"><Icon name="eye" size={18} /> Vigía: hallazgos para Bogotá</Link>
         <Link to="/app/relacionamiento" className="btn btn-secondary"><Icon name="shield" size={18} /> ¿Con quién conversar?</Link>
         <Link to="/app/administracion" className="btn btn-secondary"><Icon name="settings" size={18} /> Catálogos y usuarios</Link>
+      </div>
+    </section>
+  );
+}
+
+/** Consulta pública: lo que ve quien no tiene sesión. Para registrar o modificar interacciones hay que iniciar sesión. */
+function ConsultaPublicaInicio() {
+  const { interacciones } = useStore();
+  return (
+    <section className="card card-pad" aria-labelledby="consulta-title" style={{ marginBottom: 20 }}>
+      <div className="card-head" style={{ marginBottom: 12 }}>
+        <div>
+          <h2 id="consulta-title" style={{ fontSize: '1.1rem' }}>Consulta las interacciones de Bogotá</h2>
+          <p className="small muted mt-0">{num(interacciones.length)} interacciones registradas por las entidades distritales, con su trazabilidad. Cualquier persona puede consultarlas.</p>
+        </div>
+        <Link to="/interacciones" className="btn btn-primary" style={{ color: '#fff' }}><Icon name="list" size={18} /> Ver interacciones</Link>
       </div>
     </section>
   );
@@ -113,14 +129,14 @@ export default function Inicio() {
         </div>
       </section>
 
-      {usuario && <AccionesSesion />}
+      {usuario ? <AccionesSesion /> : <ConsultaPublicaInicio />}
 
       <HoyEnRadar />
 
       <ConFiltros panel={
         <PanelFiltros facetas={facetas} onToggle={f.alternar} onClear={f.quitarFaceta} onClearAll={f.limpiar} activos={f.activos}
           total={filtradas.length} unidad="interacciones" texto={{ valor: f.texto, set: f.setTexto, placeholder: 'Buscar por nombre o aliado' }}
-          pie={usuario ? <p className="facet-help" style={{ padding: '12px 16px 0' }}>Con estos filtros puedes <Link to={`/app/interacciones?${sp.toString()}`}>ver el listado de interacciones</Link>.</p> : undefined} />
+          pie={usuario ? <p className="facet-help" style={{ padding: '12px 16px 0' }}>Con estos filtros puedes <Link to={`/interacciones?${sp.toString()}`}>ver el listado de interacciones</Link>.</p> : undefined} />
       }>
       <FiltrosActivos facetas={facetas} texto={f.texto} onToggle={f.alternar} onTexto={() => f.setTexto('')} onClearAll={f.limpiar} />
       <Tabs

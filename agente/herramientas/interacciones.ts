@@ -1,14 +1,17 @@
-// Herramientas del agente Interacciones: cifras (públicas) y registros individuales (con sesión).
+// Herramientas del agente Interacciones. Son públicas la consulta de cifras, la búsqueda y el detalle de interacciones (igual que la
+// página /interacciones; sin sesión el historial muestra rol y entidad, nunca el nombre de la persona). Siguen siendo de sesión el perfil
+// de un aliado y los posibles duplicados.
 
 import {
   aliadoPorId, entidadPorId, ESTADOS, FLUJO, nombrePais, SECTORES, TIPOLOGIA, TIPOS_ACCION, TIPOS_COLABORACION, type EstadoFlujo,
 } from '../../src/data/catalogos.ts';
-import type { Interaccion } from '../../src/data/types.ts';
+import type { EventoHistorial, Interaccion } from '../../src/data/types.ts';
 import type { Tarjeta } from '../../src/lib/chatTipos.ts';
 import { F } from '../../src/lib/filtrosInteracciones.ts';
 import { countBy, norm } from '../../src/lib/format.ts';
 import { NIVELES, evaluarAliado } from '../../src/lib/relacionamiento.ts';
 import { paisesDe } from '../../src/lib/stats.ts';
+import { actorPublico } from '../../src/lib/trazabilidad.ts';
 import {
   consulta, elegir, entero, lista, puntaje, recortar, resolverAliados, resolverEntidades, resolverPaises, resolverSectores, texto,
 } from '../util.ts';
@@ -72,7 +75,7 @@ const nombreAliado = (id: string) => aliadoPorId.get(id)?.nombre ?? id;
 export const tarjetaInteraccion = (i: Interaccion): Tarjeta => ({
   tipo: 'interaccion', id: i.id, nombre: i.nombre, flujo: FLUJO[i.flujo], estado: i.estado,
   entidad: entidadPorId.get(i.entidadId)?.sigla ?? i.entidadId, aliados: i.aliados.map((a) => nombreAliado(a.aliadoId)),
-  enlace: `/app/interacciones/${i.id}`,
+  enlace: `/interacciones/${i.id}`,
 });
 
 export async function buscarInteraccion(id: string | undefined, ctx: CtxHerramienta) {
@@ -94,7 +97,7 @@ export const cifrasInteracciones: Herramienta = {
     const { sel, etiquetas, noReconocidos, texto: q } = seleccionDesde(a);
     const r = filtrar(await ctx.repo.interacciones(), sel, q);
     const enlaces = [{ label: 'Ver en el resumen', to: `/${consulta(sel)}` }];
-    if (ctx.sesion) enlaces.push({ label: 'Ver el listado', to: `/app/interacciones${consulta(sel)}` });
+    enlaces.push({ label: 'Ver el listado', to: `/interacciones${consulta(sel)}` });
     const pais = sel.pais?.find((p) => p !== 'MULTI');
     if (pais) enlaces.push({ label: `Ficha de ${nombrePais(pais)}`, to: `/pais/${pais}` });
     return {
@@ -118,7 +121,7 @@ export const cifrasInteracciones: Herramienta = {
 
 export const buscarInteracciones: Herramienta = {
   nombre: 'buscar_interacciones',
-  acceso: 'sesion',
+  acceso: 'publico',
   descripcion: 'Lista interacciones individuales (las más recientes primero) con filtros. Devuelve id, nombre, entidad, aliados y estados.',
   parametros: objeto({ ...PARAMETROS_FILTRO, limite: { type: 'integer', minimum: 1, maximum: 8 } }),
   async ejecutar(a, ctx) {
@@ -134,7 +137,7 @@ export const buscarInteracciones: Herramienta = {
         })),
       },
       tarjetas: muestra.map(tarjetaInteraccion),
-      enlaces: [{ label: 'Ver el listado', to: `/app/interacciones${consulta(sel)}` }],
+      enlaces: [{ label: 'Ver el listado', to: `/interacciones${consulta(sel)}` }],
     };
   },
 };
@@ -147,7 +150,14 @@ const SIGUIENTE_PASO: Record<EstadoFlujo, string> = {
   APROBADA: 'Está aprobada: no tiene pasos pendientes en el flujo.',
 };
 
-export function detalleInteraccion(i: Interaccion) {
+export function detalleInteraccion(i: Interaccion, sesion = true) {
+  /** Con sesión se ve quién hizo cada cambio; sin sesión, solo su rol y su entidad (Ley 1581: no se publican nombres de personas). */
+  const visible = (h: EventoHistorial, completo = false) => {
+    const fecha = h.fecha.slice(0, 16).replace('T', ' ');
+    if (sesion) return completo ? h : { fecha, usuario: h.usuario, accion: h.accion, comentario: h.comentario };
+    const a = actorPublico(h, i);
+    return { fecha, actor: a.entidad ? `${a.rol} · ${a.entidad}` : a.rol, accion: h.accion, comentario: h.comentario };
+  };
   const ent = entidadPorId.get(i.entidadId);
   const vacios = ([
     ['descripción', i.descripcion], ['fecha de fin', i.fechaFin], ['objetivo del Plan de Desarrollo', i.objetivoPDD], ['programa', i.programa],
@@ -167,21 +177,21 @@ export function detalleInteraccion(i: Interaccion) {
     plan_de_desarrollo: { objetivo: i.objetivoPDD, programa: i.programa }, politica: i.politica, ods: i.ods, avance: recortar(i.avance ?? '', 300),
     acompanamiento_cdri: i.acompanamientoCDRI, flujo: FLUJO[i.flujo], siguiente_paso: SIGUIENTE_PASO[i.flujo],
     campos_vacios: vacios.length ? vacios : undefined,
-    ultima_devolucion: devoluciones.length ? devoluciones[devoluciones.length - 1] : undefined,
-    historial: i.historial.slice(-8).map((h) => ({ fecha: h.fecha.slice(0, 16).replace('T', ' '), usuario: h.usuario, accion: h.accion, comentario: h.comentario })),
+    ultima_devolucion: devoluciones.length ? visible(devoluciones[devoluciones.length - 1], true) : undefined,
+    historial: i.historial.slice(-8).map((h) => visible(h)),
   };
 }
 
 export const obtenerInteraccion: Herramienta = {
   nombre: 'obtener_interaccion',
-  acceso: 'sesion',
-  descripcion: 'Detalle completo de UNA interacción: aliados, estado, flujo de aprobación, siguiente paso, campos vacíos e historial de cambios. Si la persona está viendo una interacción y no das id, usa esa.',
+  acceso: 'publico',
+  descripcion: 'Detalle completo de UNA interacción: aliados, estado, flujo de aprobación, siguiente paso, campos vacíos e historial de cambios (sin sesión, el historial indica el rol y la entidad, no el nombre de la persona). Si la persona está viendo una interacción y no das id, usa esa.',
   parametros: objeto({ id: { type: 'string', description: 'Id AAAA-NNNN. Opcional si la persona está en la página de la interacción.' } }),
   async ejecutar(a, ctx) {
     const id = idDesdeContexto(a, ctx);
     const i = await buscarInteraccion(id, ctx);
     if (!i) return { datos: { error: id ? `No encontré la interacción ${id}.` : 'No sé de qué interacción se trata: pide el id o que la abra.' } };
-    return { datos: detalleInteraccion(i), tarjetas: [tarjetaInteraccion(i)] };
+    return { datos: detalleInteraccion(i, ctx.sesion), tarjetas: [tarjetaInteraccion(i)] };
   },
 };
 
@@ -224,7 +234,7 @@ export const perfilAliado: Herramienta = {
         ...propias.slice(0, 2).map(tarjetaInteraccion),
         ...tarjetasExtra,
       ],
-      enlaces: [{ label: `Interacciones con ${al.nombre.split(' ')[0]}`, to: `/app/interacciones${consulta({ aliado: [al.id] })}` }],
+      enlaces: [{ label: `Interacciones con ${al.nombre.split(' ')[0]}`, to: `/interacciones${consulta({ aliado: [al.id] })}` }],
     };
   },
 };
