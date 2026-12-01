@@ -3,6 +3,9 @@
 // En producción el radar se alimenta cada día de fuentes definidas por la Consejería (agencias de noticias,
 // prensa del Distrito, sitios oficiales de aliados y redes de ciudades) y un modelo clasifica cada nota.
 
+import type { FuenteNoticia } from '../lib/chatTipos';
+import { CANCILLERIA, PORTAL_BOGOTA, SITIOS_OFICIALES } from './fuentes';
+
 /** Fecha de corte del prototipo: el radar se muestra como si se hubiera actualizado hoy a las 6:00. */
 export const HOY = '2026-11-30';
 
@@ -50,12 +53,41 @@ export interface Noticia {
   aliados: string[]; // nombre exacto del aliado en el catálogo
   proyecto?: string; // id de PROYECTOS
   lectura: string; // lectura estratégica para Bogotá
+  /** Fuente: en las simuladas es el sitio oficial del organismo relacionado (tipo 'referencia'), nunca una nota inventada. */
+  fuente: FuenteNoticia;
+  /** Imagen de la noticia. En las simuladas es una ilustración propia por ámbito (public/radar). */
+  imagen: string;
+  imagenAlt: string;
+  /** Enlace a la nota original. Vacío en las simuladas. */
+  url?: string;
+  simulada: boolean;
+}
+
+/** Ilustración propia por ámbito (sin derechos de terceros). En producción se usa la og:image de la nota original. */
+export const IMAGEN_AMBITO: Record<Ambito, string> = {
+  'Proyectos de Bogotá': 'radar/proyectos.svg',
+  'Eventos y producciones': 'radar/eventos.svg',
+  'Inversión y anuncios': 'radar/inversion.svg',
+  'Contexto geopolítico': 'radar/geopolitica.svg',
+  'Ciudades y redes': 'radar/ciudades.svg',
+  Cooperación: 'radar/cooperacion.svg',
+};
+
+function fuenteSimulada(ambito: Ambito, aliados: string[]): FuenteNoticia {
+  const conSitio = aliados.find((a) => SITIOS_OFICIALES[a]);
+  if (conSitio) return { nombre: `Sitio oficial: ${conSitio}`, url: SITIOS_OFICIALES[conSitio], tipo: 'referencia' };
+  const base = ambito === 'Contexto geopolítico' ? CANCILLERIA : PORTAL_BOGOTA;
+  return { nombre: base.nombre, url: base.url, tipo: 'referencia' };
 }
 
 let n = 0;
 const N = (fecha: string, hora: string, ambito: Ambito, senal: Senal, titular: string, resumen: string, lectura: string, rel: { paises?: string[]; aliados?: string[]; proyecto?: string } = {}): Noticia => ({
   id: `N-${String(++n).padStart(3, '0')}`, fecha, hora, ambito, senal, titular, resumen, lectura,
   paises: rel.paises ?? [], aliados: rel.aliados ?? [], proyecto: rel.proyecto,
+  fuente: fuenteSimulada(ambito, rel.aliados ?? []),
+  imagen: IMAGEN_AMBITO[ambito],
+  imagenAlt: `Ilustración de la sección ${ambito}`,
+  simulada: true,
 });
 
 export const NOTICIAS: Noticia[] = [

@@ -7,6 +7,7 @@ import { ALIADOS, ENTIDADES, FLUJO, NATURALEZAS, PAISES, SECTORES, TIPOLOGIA, al
 import { INDICES, tendencia } from '../data/indices';
 import { HOY, NOTICIAS, PROYECTOS } from '../data/radar';
 import type { Interaccion } from '../data/types';
+import type { OrigenRespuesta, Tarjeta } from './chatTipos';
 import { facetar, type Seleccion } from './facetas';
 import { FACETAS_LISTADO } from './filtrosInteracciones';
 import { countBy, norm, num } from './format';
@@ -21,6 +22,11 @@ export interface Respuesta {
   enlaces?: Enlace[];
   sugerencias?: string[];
   fuente?: string;
+  /** Tarjetas armadas por el backend de agentes con datos reales (ofertas, noticias, interacciones…). */
+  tarjetas?: Tarjeta[];
+  /** Quién respondió: IA (proveedor y modelo), guardián o reglas locales. */
+  origen?: OrigenRespuesta;
+  aviso?: string;
 }
 
 export const PERFILES = ['Soy ciudadano o ciudadana', 'Represento una universidad', 'Represento una empresa', 'Trabajo en una entidad del Distrito', 'Represento otra ciudad u organismo'];

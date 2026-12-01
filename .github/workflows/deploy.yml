@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # URL del asistente con IA (Supabase). Se define en Settings → Secrets and variables → Actions → Variables.
+          # Si no existe, la página publicada usa el asistente por reglas.
+          VITE_CHAT_URL: ${{ vars.VITE_CHAT_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

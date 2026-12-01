@@ -67,7 +67,11 @@ npm install
 npm run dev
 ```
 
-Abre la URL que muestra Vite (por defecto http://localhost:5173). Para compilar la versión de producción:
+Abre la URL que muestra Vite (por defecto http://localhost:5173).
+
+**Asistente con IA (opcional).** Copia `.env.example` como `.env`, pon una llave gratuita (Groq o Gemini) y, en otra terminal, ejecuta `npm run agente`. El botón «Pregúntale a GLOBO» pasa a usar los agentes. Sin llave sigue funcionando con el asistente por reglas. Detalles en [agente/README.md](agente/README.md); base de datos y actualización automática en [supabase/README.md](supabase/README.md).
+
+Para compilar la versión de producción:
 
 ```bash
 npm run build

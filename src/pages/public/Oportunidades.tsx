@@ -5,7 +5,7 @@ import { Pager } from '../../components/ui';
 import { paisPorIso } from '../../data/catalogos';
 import { facetar, useFiltrosURL, type DefFaceta } from '../../lib/facetas';
 import { fecha, norm, num } from '../../lib/format';
-import { OFERTAS, TEMAS_RE, TOTAL_HISTORICO, type Oferta } from '../../lib/oferta';
+import { ELEGIBILIDADES, NIVELES_EDUCATIVOS, OFERTAS, TEMAS_RE, TOTAL_HISTORICO, type Oferta } from '../../lib/oferta';
 import { useStore } from '../../state/store';
 
 const ESTADO_UI: Record<Oferta['estado'], string> = { Abierta: 'chip-ok', 'Por cerrar': 'chip-draft', Cerrada: 'chip-neutral' };
@@ -24,6 +24,8 @@ const DEFS: DefFaceta<Oferta>[] = [
   { id: 'oferente', label: 'Oferente', get: (o) => o.oferentes, buscable: true },
   { id: 'pais', label: 'País', get: (o) => (o.paises.length ? o.paises : 'GLOBAL'), etiqueta: (v) => (v === 'GLOBAL' ? 'Global o sin país' : paisPorIso.get(v)?.nombre ?? v), buscable: true },
   { id: 'tema', label: 'Tema', get: (o) => o.temas, orden: TEMAS_RE.map(([t]) => t), limite: 10 },
+  { id: 'nivel', label: 'Nivel educativo', get: (o) => o.nivel.filter((n) => n !== 'No aplica'), orden: NIVELES_EDUCATIVOS.filter((n) => n !== 'No aplica'), ayuda: 'Inferido del texto de la oferta: confirma el nivel en la fuente oficial.' },
+  { id: 'elegibilidad', label: '¿Quién puede aplicar?', get: (o) => o.elegibilidad, orden: [...ELEGIBILIDADES], ayuda: 'Según lo que menciona el texto. Verifica los requisitos en la fuente oficial.' },
   { id: 'publico', label: 'Dirigida a', get: (o) => o.publico },
   { id: 'financiacion', label: 'Financiación', get: (o) => o.financiacion, orden: ['Con financiación o premio', 'Sin financiación o gratuita', 'No informa'] },
   { id: 'modalidad', label: 'Modalidad', get: (o) => o.modalidad, orden: ['Virtual', 'Presencial', 'No indica'] },

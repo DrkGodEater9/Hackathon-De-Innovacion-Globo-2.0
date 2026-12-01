@@ -5,4 +5,6 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   base: './',
+  // En desarrollo, /api va al servidor local del asistente (npm run agente).
+  server: { proxy: { '/api': 'http://localhost:8787' } },
 });

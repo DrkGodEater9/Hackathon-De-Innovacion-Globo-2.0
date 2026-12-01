@@ -3,3 +3,13 @@ dist
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# Llaves y configuración local del asistente (nunca subir)
+.env
+.env.*
+!.env.example
+
+# Paquete generado para las Edge Functions (npm run supabase:construir)
+supabase/functions/_compartido/agente.bundle.js
+supabase/.temp
+supabase/.branches

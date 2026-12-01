@@ -8,6 +8,12 @@ import { HOY } from '../data/radar';
 
 export interface OfertaRaw { n: string; d: string; t: string; f: string; u: string }
 export interface Oferta extends OfertaRaw {
+  /** Identificador estable: hash del enlace y el nombre (no depende del orden del boletín). */
+  id: string;
+  /** Nivel educativo (solo aplica a formación y becas). */
+  nivel: string[];
+  /** Quién puede aplicar según lo que dice el texto. Siempre se debe verificar en la fuente. */
+  elegibilidad: string;
   estado: 'Abierta' | 'Por cerrar' | 'Cerrada';
   cierre: string;
   paises: string[];
@@ -96,12 +102,65 @@ const PUBLICO_RE: [string, RegExp][] = [
   ['Periodistas', /periodis|journalis/i],
   ['Artistas y gestores culturales', /artista|gestor(es)? cultural|artist/i],
 ];
+export const PUBLICOS = PUBLICO_RE.map(([p]) => p);
+export const TIPOS_OFERTA = ['Educación y becas', 'Subvenciones', 'Convocatorias', 'Premios'] as const;
 
-const diasHasta = (f: string) => Math.round((new Date(f).getTime() - new Date(HOY).getTime()) / 864e5);
+/** Niveles educativos. «Posgrado (sin especificar)» se usa cuando el texto no dice si es maestría o doctorado. */
+export const NIVELES_EDUCATIVOS = ['Pregrado', 'Maestría', 'Doctorado', 'Posdoctorado', 'Posgrado (sin especificar)', 'Curso corto o certificado', 'No aplica'] as const;
+const NIVEL_RE: [string, RegExp][] = [
+  ['Pregrado', /pregrado|undergrad|licenciatura|bachelor|estudiantes? universitari|carrera universitaria|t[eé]cnic[oa] profesional|tecn[oó]log/i],
+  ['Maestría', /maestr[ií]a|master'?s|\bmsc\b|\bmba\b|\bLL\.?M\b|m[aá]ster/i],
+  ['Doctorado', /doctorado|doctoral(?! fellow)|\bph\.? ?d\b|doctorand/i],
+  ['Posdoctorado', /pos-?doc|post-?doc/i],
+  ['Curso corto o certificado', /\bcursos?\b|course|mooc|diplomado|certificad|taller|workshop|webinar|bootcamp|programa de formaci|capacitaci/i],
+];
+const POSGRADO_RE = /posgrado|postgrad|graduate stud|estudios de posgrado/i;
 
-export const OFERTAS: Oferta[] = (oferta as { items: OfertaRaw[] }).items.map((o) => {
+/** Elegibilidad según el texto. Orden de prioridad: Colombia explícita → región → global. */
+export const ELEGIBILIDADES = ['Colombia incluida explícitamente', 'América Latina y el Caribe', 'Global o países en desarrollo', 'No indica (verificar en la fuente)'] as const;
+function elegibilidadDe(txt: string) {
+  if (/colombia|colombian/i.test(txt)) return ELEGIBILIDADES[0];
+  if (/am[eé]rica latina|latinoam[eé]ric|latin america|\bLAC\b|\bALC\b|caribe|iberoam[eé]ric|sudam[eé]ric|south america/i.test(txt)) return ELEGIBILIDADES[1];
+  if (/global|todo el mundo|worldwide|cualquier pa[ií]s|all countries|pa[ií]ses en (v[ií]as de )?desarrollo|developing countries|internacional abierta|open to all|any country/i.test(txt)) return ELEGIBILIDADES[2];
+  return ELEGIBILIDADES[3];
+}
+
+function nivelesDe(o: OfertaRaw, txt: string) {
+  const niveles = NIVEL_RE.filter(([, re]) => re.test(txt)).map(([n]) => n);
+  // «posdoctoral» contiene «doctoral»: solo se deja Doctorado si el texto lo menciona aparte.
+  if (niveles.includes('Posdoctorado') && niveles.includes('Doctorado') && !/doctora|ph\.? ?d/i.test(txt.replace(/pos-?doctora\w*|post-?doctora\w*/gi, ''))) {
+    niveles.splice(niveles.indexOf('Doctorado'), 1);
+  }
+  const academicos = niveles.filter((n) => n !== 'Curso corto o certificado');
+  if (!academicos.length && POSGRADO_RE.test(txt)) niveles.unshift('Posgrado (sin especificar)');
+  if (!niveles.length) return o.t === 'Educación y becas' ? ['Curso corto o certificado'] : ['No aplica'];
+  return niveles;
+}
+
+/** Hash FNV-1a de 32 bits en hexadecimal: id estable para cada oferta. */
+function hash(s: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+export const idOferta = (o: Pick<OfertaRaw, 'n' | 'u'>) => `OF-${hash(`${o.u}|${o.n}`)}`;
+
+export const diasEntre = (desde: string, hasta: string) => Math.round((new Date(hasta).getTime() - new Date(desde).getTime()) / 864e5);
+export const estadoOferta = (dias: number): Oferta['estado'] => (dias < 0 ? 'Cerrada' : dias <= 15 ? 'Por cerrar' : 'Abierta');
+export const cierreOferta = (dias: number) =>
+  dias < 0 ? 'Ya cerró' : dias <= 7 ? 'En los próximos 7 días' : dias <= 30 ? 'En los próximos 30 días' : dias <= 90 ? 'En 1 a 3 meses' : 'En más de 3 meses';
+
+/** Enriquece una oferta del boletín. Se usa en la página, en el asistente y al cargar ofertas nuevas en Supabase. */
+/** Corrige enlaces del boletín: varios vienen como "http://https://…" o sin https. */
+export const normalizarEnlace = (u: string) => u.trim().replace(/^https?:\/\/(?=https?:\/\/)/i, '').replace(/^http:\/\//i, 'https://');
+
+export function enriquecerOferta(raw: OfertaRaw, hoy: string = HOY): Oferta {
+  const o = { ...raw, u: normalizarEnlace(raw.u) };
   const txt = `${o.n} ${o.d} ${o.u}`;
-  const dias = diasHasta(o.f);
+  const dias = diasEntre(hoy, o.f);
   const aliados = OFERENTES_ALIADOS.filter(([, re]) => re.test(txt)).map(([p]) => aliado(p));
   const nuevos = OFERENTES_NUEVOS.filter(([, re]) => re.test(txt)).map(([n]) => n);
   const financiacion = /recursos económicos:\s*no|no ofrece recursos|no se especifica monto|no se informa financ|sin monto|gratuit|free/i.test(o.d)
@@ -109,9 +168,12 @@ export const OFERTAS: Oferta[] = (oferta as { items: OfertaRaw[] }).items.map((o
     : /USD|US\$|EUR|€|CHF|£|\bCOP\b|\$\s?\d|millones|financia|subvenci|grant|beca|premio de/i.test(txt) ? 'Con financiación o premio' : 'No informa';
   return {
     ...o,
+    id: idOferta(o),
+    nivel: nivelesDe(o, txt),
+    elegibilidad: elegibilidadDe(txt),
     dias,
-    estado: dias < 0 ? 'Cerrada' : dias <= 15 ? 'Por cerrar' : 'Abierta',
-    cierre: dias < 0 ? 'Ya cerró' : dias <= 7 ? 'En los próximos 7 días' : dias <= 30 ? 'En los próximos 30 días' : dias <= 90 ? 'En 1 a 3 meses' : 'En más de 3 meses',
+    estado: estadoOferta(dias),
+    cierre: cierreOferta(dias),
     paises: PAISES_RE.filter(([, re]) => re.test(txt)).map(([iso]) => iso),
     oferentes: [...aliados.map((a) => a.nombre), ...nuevos],
     aliadoIds: aliados.map((a) => a.id),
@@ -121,4 +183,9 @@ export const OFERTAS: Oferta[] = (oferta as { items: OfertaRaw[] }).items.map((o
     publico: PUBLICO_RE.filter(([, re]) => re.test(txt)).map(([p]) => p),
     temas: TEMAS_RE.filter(([, re]) => re.test(txt)).map(([t]) => t),
   };
-});
+}
+
+// El boletín trae algunas ofertas repetidas exactamente (mismo nombre y enlace): se deja una.
+export const OFERTAS: Oferta[] = [
+  ...new Map((oferta as { items: OfertaRaw[] }).items.map((o) => enriquecerOferta(o)).map((o) => [o.id, o] as const)).values(),
+];
