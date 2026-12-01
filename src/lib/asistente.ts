@@ -279,7 +279,7 @@ export function responder(pregunta: string, ctx: { interacciones: Interaccion[];
     filtros: e.etiquetas,
     enlaces: [
       { label: hayEntidades ? 'Aplicar filtros en el resumen' : 'Ver el resumen', to: `/${params ? '?' + params : ''}` },
-      ...(conSesion ? [{ label: 'Ver el listado', to: `/app/interacciones${params ? '?' + params : ''}` }] : []),
+      { label: 'Ver el listado', to: `/interacciones${params ? '?' + params : ''}` },
       ...e.paises.filter((p) => p !== 'MULTI').slice(0, 1).map((p) => ({ label: `Ficha de ${paisPorIso.get(p)!.nombre}`, to: `/pais/${p}` })),
     ],
     sugerencias: e.paises.length ? [`¿Qué noticias hay de ${paisPorIso.get(e.paises[0])?.nombre ?? 'este país'}?`, ...(conSesion ? [`¿Con quién conversar en ${paisPorIso.get(e.paises[0])?.nombre}?`] : [])] : undefined,

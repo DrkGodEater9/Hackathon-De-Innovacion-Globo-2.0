@@ -17,11 +17,13 @@ export interface DepsCorrida {
   maxIA: number;
   maxPorFuente?: number;
   diasMaximos?: number;
+  /** Apps Script corta cada ejecución a los 6 minutos: si devuelve false, la corrida termina con elegancia y lo dice. */
+  hayTiempo?: () => boolean;
 }
 
 export interface Descarte { fuente: string; titulo: string; url: string; motivo: string }
 export interface InformeFuente { fuente: string; leidas: number; nuevas: number; descartadas: number; error?: string }
-export interface ResultadoCorrida { hallazgos: Hallazgo[]; descartes: Descarte[]; informe: InformeFuente[]; conIA: number; sinIA: number }
+export interface ResultadoCorrida { hallazgos: Hallazgo[]; descartes: Descarte[]; informe: InformeFuente[]; conIA: number; sinIA: number; cortada: boolean }
 
 function hash(s: string) {
   let h = 0x811c9dc5;
@@ -37,8 +39,11 @@ export async function correrVigia(d: DepsCorrida): Promise<ResultadoCorrida> {
   const informe: InformeFuente[] = [];
   const vistos = [...d.previos];
   let conIA = 0, sinIA = 0;
+  let cortada = false;
+  const sinTiempo = () => !!d.hayTiempo && !d.hayTiempo();
 
   for (const f of d.fuentes.filter((x) => x.activa)) {
+    if (sinTiempo()) { cortada = true; break; }
     const inf: InformeFuente = { fuente: f.nombre, leidas: 0, nuevas: 0, descartadas: 0 };
     informe.push(inf);
     let items: ItemRecolectado[];
@@ -52,6 +57,7 @@ export async function correrVigia(d: DepsCorrida): Promise<ResultadoCorrida> {
     const descartar = (it: ItemRecolectado, motivo: string) => { descartes.push({ fuente: f.nombre, titulo: it.titulo, url: it.enlace, motivo }); inf.descartadas++; };
 
     for (const it of items) {
+      if (sinTiempo()) { cortada = true; break; }
       // 2. Validar: dominio de la fuente, https y antigüedad
       if (!enDominio(it.enlace, f.dominios)) { descartar(it, `Enlace fuera de los dominios de ${f.nombre}`); continue; }
       if (diasEntre(it.fecha, d.hoy) > (d.diasMaximos ?? 30)) { descartar(it, 'Publicado hace más de 30 días'); continue; }
@@ -76,5 +82,5 @@ export async function correrVigia(d: DepsCorrida): Promise<ResultadoCorrida> {
       inf.nuevas++;
     }
   }
-  return { hallazgos, descartes, informe, conIA, sinIA };
+  return { hallazgos, descartes, informe, conIA, sinIA, cortada };
 }

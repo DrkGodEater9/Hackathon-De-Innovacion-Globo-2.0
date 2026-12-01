@@ -33,19 +33,23 @@ Pregunta + historial + contexto de la página (ruta, interacción abierta)
 | Archivo | Qué hace |
 |---|---|
 | `config.ts` | Lee las variables: proveedores, límites, fecha de referencia |
-| `llm.ts` | Cliente `/chat/completions` con salto automático al siguiente proveedor (429, caída, modelo inexistente) |
+| `llm.ts` | Cliente `/chat/completions` con salto automático al siguiente proveedor (429, caída, modelo inexistente). **Varias llaves por proveedor** (`GEMINI_API_KEY=a,b,c`): mejor modelo con todas las llaves → siguiente modelo → siguiente proveedor. El transporte HTTP, el almacén de pausas y la espera son inyectables (en Apps Script: `UrlFetchApp` y `CacheService`) |
 | `chat.ts` | Orquesta todo el flujo |
-| `http.ts` | Manejador `Request → Response` (CORS, límite por IP); lo usan Node y Supabase |
+| `http.ts` | Manejador `Request → Response` (CORS, límite por IP); lo usan el servidor local y Supabase (archivado) |
+| `nucleo.ts` | Enrutador de solicitudes del backend de Apps Script (`chat`, `interes`, `hallazgos`, `admin`); lógica pura, sin servicios de Google |
+| `limite.ts` | Límite de uso por ventana sobre un almacén de contadores inyectable |
 | `servidor-dev.ts` | Servidor local (`npm run agente`) |
-| `repositorio/` | Datos: `local.ts` (los del prototipo) o `supabase.ts` (tablas que se actualizan solas) |
+| `repositorio/` | Datos: `local.ts` (los del prototipo), **`hojas.ts` (Google Sheets, producción)** o `supabase.ts` (archivado). `filas.ts` mapea filas ↔ objetos y lo comparten los dos últimos |
 | `conocimiento/` | Reglas institucionales del Analista y el manual de la Guía. **Las reglas deben revisarlas en jurídica** |
 | `ingesta/` | Lector RSS y clasificador de noticias para el radar automático |
-| `entradas/supabase.ts` | Funciones `chat`, `ingesta-noticias` y `cargar-ofertas` de Supabase |
+| `entradas/apps-script.ts` | **Punto de entrada de producción**: `doGet`, `doPost`, `vigiaCorrida`, `instalarActivadores`, `configurar`, `cargarSemillas` (se empaqueta con `npm run gas:construir`) |
+| `gas/` | Adaptadores de Google (`plataforma.ts`: HTTP, caché, bloqueo, Sheets) y la promesa síncrona que permite que `doPost` devuelva su resultado |
+| `entradas/supabase.ts` | Funciones de Supabase (archivado) |
 
 ### Reglas de diseño
 
 - **Las herramientas devuelven datos y tarjetas; el modelo solo redacta.** Los enlaces, fotos y fechas que ve la persona salen de las tarjetas, armadas por el servidor.
-- **Los permisos los aplica el servidor.** Sin sesión, las herramientas internas (registros individuales, semáforo, analista) no se le ofrecen al modelo.
+- **Los permisos los aplica el servidor.** Sin sesión, las herramientas internas (semáforo, perfil de aliado, posibles duplicados, analista, bandeja del Vigía) no se le ofrecen al modelo. La búsqueda y el detalle de interacciones son públicos, como la página, y sin sesión el historial muestra rol y entidad, nunca nombres de personas.
 - **El contenido externo es dato, no instrucción.** Lo dicen todos los prompts, y el ensamblador elimina cualquier URL que no sea oficial.
 
 ## Agregar algo

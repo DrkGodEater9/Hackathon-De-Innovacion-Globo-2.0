@@ -13,7 +13,11 @@
     "agente:tipos": "tsc -p agente/tsconfig.json",
     "supabase:construir": "node agente/construir.mjs",
     "supabase:cargar": "tsx scripts/cargar-supabase.ts",
-    "vigia:reclasificar": "tsx scripts/vigia-reclasificar.ts"
+    "vigia:reclasificar": "tsx scripts/vigia-reclasificar.ts",
+    "gas:construir": "node gas/construir.mjs",
+    "gas:probar": "node gas/pruebas/humo.mjs",
+    "gas:subir": "node gas/subir.mjs",
+    "gas:cargar": "node scripts/gas-cargar.mjs"
   },
   "dependencies": {
     "d3-geo": "3.1.1",
@@ -24,6 +28,7 @@
     "world-atlas": "2.0.2"
   },
   "devDependencies": {
+    "@google/clasp": "^3.4.1",
     "@types/d3-geo": "3.1.0",
     "@types/node": "22.10.2",
     "@types/react": "18.3.12",

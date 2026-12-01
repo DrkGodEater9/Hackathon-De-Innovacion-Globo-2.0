@@ -8,7 +8,7 @@ import { Icon } from './Icon';
  * Filtro ciudadano: cualquier persona, sin sesión, marca que una publicación le interesa para Bogotá.
  * Se ve el conteo, nunca quién marcó. Perfil y comentario son opcionales; el comentario no admite datos personales.
  */
-export function MeInteresa({ clave, esAliado, titulo }: { clave: string; esAliado?: boolean; titulo: string }) {
+export function MeInteresa({ clave, esAliado, titulo, tipo }: { clave: string; esAliado?: boolean; titulo: string; tipo?: 'noticia' | 'oferta' }) {
   const e = useVigiaEstado();
   const r = resumenInteres(e, clave);
   const [abierto, setAbierto] = useState(false);
@@ -16,10 +16,13 @@ export function MeInteresa({ clave, esAliado, titulo }: { clave: string; esAliad
   const [comentario, setComentario] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [gracias, setGracias] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const uid = useId();
 
-  const confirmar = () => {
-    const err = registrarInteres(clave, perfil || undefined, comentario);
+  const confirmar = async () => {
+    setEnviando(true);
+    const err = await registrarInteres(clave, perfil || undefined, comentario, tipo);
+    setEnviando(false);
     setError(err);
     if (!err) { setAbierto(false); setGracias(true); setComentario(''); }
   };
@@ -59,7 +62,7 @@ export function MeInteresa({ clave, esAliado, titulo }: { clave: string; esAliad
             <span className="small muted">{comentario.length} / {MAX_COMENTARIO}</span>
             <span className="row" style={{ gap: 6 }}>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAbierto(false)}>Cancelar</button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={confirmar}>Confirmar</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={confirmar} disabled={enviando}>{enviando ? 'Enviando…' : 'Confirmar'}</button>
             </span>
           </div>
           {error && <p className="small" role="alert" style={{ color: 'var(--st-back-fg)', margin: '6px 0 0' }}>{error}</p>}

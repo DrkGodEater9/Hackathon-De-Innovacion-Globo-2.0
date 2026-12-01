@@ -123,7 +123,7 @@ export default function Oportunidades() {
                 <span className="spacer" />
                 <a href={o.u} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">Ver convocatoria <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span></a>
               </div>
-              {(() => { const i = interesDeOferta(o); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={o.n} />; })()}
+              {(() => { const i = interesDeOferta(o); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={o.n} tipo="oferta" />; })()}
             </li>
           ))}
         </ul>

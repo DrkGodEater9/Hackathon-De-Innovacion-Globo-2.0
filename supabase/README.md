@@ -1,5 +1,7 @@
 # Supabase para el asistente GLOBO
 
+> **ARCHIVADO.** El backend de producción pasó a **Google Apps Script + Google Sheets** (ver [../gas/README.md](../gas/README.md)). Este directorio se conserva como alternativa y como referencia del esquema: las pestañas de la hoja usan los mismos nombres de tabla y de columna que estas migraciones. No lo borres hasta confirmar que Apps Script cubre todo lo que necesitas.
+
 Todo está listo para cuando exista un proyecto de Supabase. **Todavía no se ha creado ninguno.** Mientras tanto, el asistente funciona con los datos locales del prototipo.
 
 Si el equipo ya tiene un proyecto, revisen antes que no existan tablas con los mismos nombres: `ofertas`, `noticias`, `fuentes_noticias`, `interacciones` y `chat_logs`.

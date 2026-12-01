@@ -68,7 +68,7 @@ function TarjetaChat({ t, onEnlace }: { t: Tarjeta; onEnlace: () => void }) {
             </div>
           )}
           <a href={t.url} target="_blank" rel="noreferrer" className="bot-card-link">Ver convocatoria oficial <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span></a>
-          {t.interes && <MeInteresa clave={t.interes.clave} esAliado={t.interes.esAliado} titulo={t.titulo} />}
+          {t.interes && <MeInteresa clave={t.interes.clave} esAliado={t.interes.esAliado} titulo={t.titulo} tipo="oferta" />}
         </article>
       );
     case 'hallazgo':
@@ -90,7 +90,7 @@ function TarjetaChat({ t, onEnlace }: { t: Tarjeta; onEnlace: () => void }) {
             </div>
           )}
           <a href={t.url} target="_blank" rel="noreferrer" className="bot-card-link">Fuente oficial: {t.fuente} <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span></a>
-          <MeInteresa clave={t.clave} esAliado={t.esAliado} titulo={t.titulo} />
+          <MeInteresa clave={t.clave} esAliado={t.esAliado} titulo={t.titulo} tipo={t.tipoHallazgo === 'Noticia' ? 'noticia' : 'oferta'} />
           {t.confirmarInteres && <p className="bot-card-note">Confirma tu interés con el botón: el asistente no lo registra por ti.</p>}
         </article>
       );
@@ -109,7 +109,7 @@ function TarjetaChat({ t, onEnlace }: { t: Tarjeta; onEnlace: () => void }) {
               {t.fuente.tipo === 'nota' ? `Leer en ${t.fuente.nombre}` : t.fuente.nombre} <Icon name="external" size={14} /><span className="sr-only">(abre en una pestaña nueva)</span>
             </a>
             {t.simulada && <p className="bot-card-note">Noticia simulada para el prototipo: el enlace lleva al sitio oficial relacionado.</p>}
-            {t.interes && <MeInteresa clave={t.interes.clave} esAliado={t.interes.esAliado} titulo={t.titular} />}
+            {t.interes && <MeInteresa clave={t.interes.clave} esAliado={t.interes.esAliado} titulo={t.titular} tipo="noticia" />}
           </div>
         </article>
       );
@@ -190,7 +190,7 @@ function useContextoPagina(): ContextoPagina {
   const { interacciones } = useStore();
   return useMemo(() => {
     const ruta = pathname + search;
-    const i = pathname.match(/^\/app\/interacciones\/([^/]+)/);
+    const i = pathname.match(/^\/(?:app\/)?interacciones\/([^/]+)/);
     if (i && i[1] !== 'nueva') return { ruta, entidad: { tipo: 'interaccion', id: i[1] }, interaccion: interacciones.find((x) => x.id === i[1]) };
     const p = pathname.match(/^\/pais\/([^/]+)/);
     if (p) return { ruta, entidad: { tipo: 'pais', id: p[1] } };

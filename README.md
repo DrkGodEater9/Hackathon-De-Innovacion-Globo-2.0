@@ -45,7 +45,7 @@ Prototipo para el **Hackathon de Innovación · Retos de Gestión Pública 2026 
 
 - Quien inicia sesión puede crear, editar, enviar a revisión, devolver con observaciones (comentario obligatorio), validar, aprobar y gestionar catálogos.
 - Una interacción avanza: diligenciamiento → revisión CDRI → revisión Admin → aprobada.
-- Las cifras del inicio son las mismas para cualquier visitante; los registros individuales y su gestión requieren sesión.
+- Las cifras del inicio son las mismas para cualquier visitante; cualquier persona puede consultar las interacciones y su trazabilidad (rol y entidad, sin nombres de personas, también en el chat); registrar, modificar y aprobar requieren sesión.
 
 ## Diseño y accesibilidad
 
@@ -77,7 +77,11 @@ Para compilar la versión de producción:
 npm run build
 ```
 
-El resultado queda en `dist/` y puede publicarse en cualquier hosting estático. El flujo `.github/workflows/deploy.yml` lo publica en GitHub Pages al hacer push a `main` (activar Pages con origen «GitHub Actions» en la configuración del repositorio).
+## Despliegue
+
+- **Frontend → Vercel.** Sitio estático (`vercel.json`: build `npm run build`, salida `dist`; el `HashRouter` no necesita reglas de reescritura). La única variable es `VITE_API_URL`, la URL de la aplicación web del backend. Sin ella la página funciona sola, con el asistente por reglas y los datos del prototipo.
+- **Backend → Google Apps Script + Google Sheets.** El agente de `agente/` corre como aplicación web de Apps Script y guarda los datos en una hoja de cálculo (`GLOBO_DB`). Paso a paso, decisiones de diseño y riesgos: **[gas/README.md](gas/README.md)**. Comandos: `npm run gas:construir`, `gas:probar`, `gas:subir`, `gas:cargar`.
+- `supabase/` quedó **archivado** como alternativa (ver [supabase/README.md](supabase/README.md)). `.github/workflows/deploy.yml` (GitHub Pages) es opcional y solo se ejecuta a mano.
 
 Los cambios que hagas en el prototipo (interacciones nuevas, aprobaciones) se guardan en el navegador; se pueden borrar desde *Catálogos y usuarios → Restablecer datos de demostración*.
 
@@ -88,7 +92,8 @@ src/
   data/        catálogos (catalogos.ts), tipología (tipologia.ts), tipos (types.ts), datos sintéticos (seed.ts),
                radar simulado (radar.ts), índices (indices.ts) y boletín de oferta (oferta.json)
   state/       estado global, sesión y reglas del flujo de aprobación (store.tsx)
-  lib/         formato es-CO, agregaciones, exportación, semáforo, facetas (facetas.ts), asistente (asistente.ts), boletín (oferta.ts)
+  lib/         formato es-CO, agregaciones, exportación, semáforo, facetas (facetas.ts), asistente (asistente.ts), boletín (oferta.ts),
+               cliente del backend (apiCliente.ts), trazabilidad pública (trazabilidad.ts)
   components/  encabezado/pie GOV.CO, íconos, chips de estado, gráficos, mapa mundial, diálogos
   pages/public Inicio (dashboard), Actualidad, Índices, Oportunidades, Tipología, Ficha de país, Acerca, Iniciar sesión
   pages/app    con sesión: Interacciones, Formulario, Detalle, Reportes, ¿Con quién conversar?, Administración, Manual

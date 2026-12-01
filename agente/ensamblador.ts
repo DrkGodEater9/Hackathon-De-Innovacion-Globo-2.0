@@ -2,15 +2,10 @@
 // Cualquier URL que no venga de los datos (tarjetas) o de un dominio oficial permitido se elimina.
 
 import { DOMINIOS_PERMITIDOS } from '../src/data/fuentes.ts';
+import { anfitrion } from '../src/lib/anfitrion.ts';
 import type { EnlaceChat, Tarjeta } from '../src/lib/chatTipos.ts';
 
-const host = (u: string) => {
-  try {
-    return new URL(u).hostname.replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-};
+const host = (u: string) => anfitrion(u) ?? '';
 
 export function dominiosDe(tarjetas: Tarjeta[]) {
   const s = new Set(DOMINIOS_PERMITIDOS);

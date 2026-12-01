@@ -11,8 +11,8 @@ import { Icon } from './Icon';
 import { NivelChip, NoticiaCard } from './radar';
 
 /** Contexto estratégico de una interacción: semáforo de sus aliados, novedades de sus países e índices a los que aporta. */
-export function ContextoEstrategico({ i, todas }: { i: Interaccion; todas: Interaccion[] }) {
-  const evals = useMemo(() => i.aliados.map((a) => evaluarAliado(aliadoPorId.get(a.aliadoId)!, todas)), [i, todas]);
+export function ContextoEstrategico({ i, todas, interno = true }: { i: Interaccion; todas: Interaccion[]; interno?: boolean }) {
+  const evals = useMemo(() => (!interno ? [] : i.aliados.map((a) => evaluarAliado(aliadoPorId.get(a.aliadoId)!, todas))), [i, todas, interno]);
   const paises = paisesDe(i).filter((p): p is string => !!p);
   const nombres = new Set(i.aliados.map((a) => aliadoPorId.get(a.aliadoId)?.nombre));
   const noticias = NOTICIAS.filter((n) => n.paises.some((p) => paises.includes(p)) || n.aliados.some((a) => nombres.has(a))).slice(0, 3);
@@ -22,11 +22,11 @@ export function ContextoEstrategico({ i, todas }: { i: Interaccion; todas: Inter
     <section className="card card-pad strategic" aria-labelledby="ctx-int">
       <div className="card-head" style={{ marginBottom: 8 }}>
         <h2 id="ctx-int" style={{ fontSize: '1.1rem' }}><Icon name="info" size={18} /> Contexto estratégico</h2>
-        <span className="tag">Uso interno</span>
+        {interno && <span className="tag">Uso interno</span>}
       </div>
 
-      <h3 className="h-sm">Recomendación por aliado</h3>
-      <ul className="ally-list">
+      {interno && <h3 className="h-sm">Recomendación por aliado</h3>}
+      {interno && <ul className="ally-list">
         {evals.map((e) => (
           <li key={e.nombre}>
             <span style={{ minWidth: 0 }}>
@@ -36,7 +36,7 @@ export function ContextoEstrategico({ i, todas }: { i: Interaccion; todas: Inter
             <NivelChip nivel={e.nivel} />
           </li>
         ))}
-      </ul>
+      </ul>}
 
       {paises.length > 0 && (
         <p className="small" style={{ margin: '12px 0' }}>

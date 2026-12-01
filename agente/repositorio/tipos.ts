@@ -24,7 +24,7 @@ export interface RegistroUso {
 }
 
 export interface Repositorio {
-  nombre: 'local' | 'supabase';
+  nombre: 'local' | 'supabase' | 'hojas';
   /** Ofertas del boletín. Los campos dias/estado/cierre se recalculan con la fecha de referencia en las herramientas. */
   ofertas(): Promise<Oferta[]>;
   noticias(): Promise<Noticia[]>;

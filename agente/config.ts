@@ -7,6 +7,8 @@ export interface ProveedorLLM {
   nombre: string;
   url: string; // base compatible con OpenAI (termina antes de /chat/completions)
   apiKey?: string;
+  /** Posición de la llave entre las del proveedor: sirve para recordar pausas por llave sin guardar la llave. */
+  llaveN?: number;
   modelo: string;
 }
 
@@ -35,6 +37,9 @@ const PROVEEDORES: Record<string, { url: string; modelo: string; clave?: string 
   personalizado: { url: '', modelo: '', clave: 'LLM_API_KEY' },
 };
 
+/** «llave1, llave2» → ['llave1', 'llave2'] (sin vacíos ni repetidas). */
+export const llavesDe = (v: string | undefined): string[] => [...new Set((v ?? '').split(',').map((k) => k.trim()).filter(Boolean))];
+
 const hoyLocal = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -54,15 +59,17 @@ export function leerConfig(env: LeerEnv, opciones: { hoyPorDefecto?: string } = 
     if (nombre === 'personalizado') {
       const url = env('LLM_URL');
       const modelo = env('LLM_MODELO');
-      if (url && modelo) proveedores.push({ nombre, url: url.replace(/\/$/, ''), modelo, apiKey: env('LLM_API_KEY') });
+      if (url && modelo) for (const [llaveN, apiKey] of llavesDe(env('LLM_API_KEY')).entries()) proveedores.push({ nombre, url: url.replace(/\/$/, ''), modelo, apiKey, llaveN });
       continue;
     }
-    const apiKey = base.clave ? env(base.clave) : undefined;
-    // Un proveedor con llave solo se usa si la llave existe. Ollama (local) no necesita llave: basta con listarlo.
-    if (base.clave && !apiKey) continue;
+    // Cada proveedor acepta varias llaves separadas por coma (GEMINI_API_KEY=llave1,llave2).
+    const llaves = base.clave ? llavesDe(env(base.clave)) : [undefined];
+    // Un proveedor con llave solo se usa si hay al menos una. Ollama (local) no necesita llave: basta con listarlo.
+    if (base.clave && !llaves.length) continue;
     const url = (env(`${pre}_URL`) ?? base.url).replace(/\/$/, '');
+    // Orden: mejor modelo con TODAS las llaves → siguiente modelo con todas las llaves → siguiente proveedor.
     for (const modelo of (env(`${pre}_MODELO`) ?? base.modelo).split(',').map((m) => m.trim()).filter(Boolean)) {
-      proveedores.push({ nombre, url, modelo, apiKey });
+      for (const [llaveN, apiKey] of llaves.entries()) proveedores.push({ nombre, url, modelo, apiKey, llaveN });
     }
   }
 

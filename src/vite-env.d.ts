@@ -1,10 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** URL del backend del asistente (p. ej. la función de Supabase). */
-  readonly VITE_CHAT_URL?: string;
-  /** Llave PÚBLICA opcional para llamar al backend (nunca una llave secreta). */
-  readonly VITE_CHAT_PUBLIC_KEY?: string;
+  /** URL de la aplicación web de Google Apps Script (termina en /exec). Sin ella, la página usa el asistente por reglas y los datos del prototipo. */
+  readonly VITE_API_URL?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

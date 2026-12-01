@@ -1,5 +1,7 @@
 # Plan de desarrollo · Asistente GLOBO con arquitectura de agentes
 
+> **Actualización de infraestructura:** el frontend se publica en **Vercel** y el backend corre en **Google Apps Script + Google Sheets** en lugar de Supabase (ver [../gas/README.md](../gas/README.md)). Donde este plan dice Supabase, Edge Function, Postgres o `pg_cron`, léase aplicación web de Apps Script, hoja de cálculo y activadores de tiempo. La arquitectura de agentes, las herramientas y las reglas no cambian.
+
 Documento de trabajo del equipo. Estado: **base implementada con modelos gratuitos** (`agente/`, `supabase/`). Supabase está preparado pero sin proyecto creado. Cómo correrlo: [agente/README.md](../agente/README.md) y [supabase/README.md](../supabase/README.md).
 
 ## 0. En una página
@@ -9,7 +11,7 @@ Documento de trabajo del equipo. Estado: **base implementada con modelos gratuit
 **Tres principios que no se negocian:**
 
 1. **El modelo nunca inventa datos ni enlaces.** Las cifras, URL, fotos y fechas salen de la base de datos a través de herramientas. El modelo elige *qué* mostrar (devuelve IDs) y el backend arma las tarjetas con los datos reales.
-2. **Los permisos los aplica el backend, no el prompt.** Si la persona no ha iniciado sesión, las herramientas internas (registros individuales, semáforo) ni siquiera se le ofrecen al modelo.
+2. **Los permisos los aplica el backend, no el prompt.** Si la persona no ha iniciado sesión, las herramientas internas (semáforo, perfil de aliado, duplicados, analista) ni siquiera se le ofrecen al modelo. La consulta de interacciones es pública, igual que la página, y sin sesión el historial muestra rol y entidad en lugar de nombres.
 3. **El bot asiste, no decide.** Puede preparar un borrador o una observación, pero aprobar, devolver o enviar lo confirma siempre una persona con un botón. Los análisis de riesgo son apoyo a la decisión de la Consejería.
 
 **Cómo llegamos a la demo sin costo de infraestructura.** El frontend sigue en GitHub Pages. El backend queda en el plan gratuito de Supabase (Postgres + Edge Functions + cron). El asistente por reglas que ya existe (`src/lib/asistente.ts`) se mantiene como respaldo cuando no hay API o se acaba el presupuesto. El único costo variable es el modelo de lenguaje (sección 6).

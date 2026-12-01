@@ -14,7 +14,7 @@ const DESTINOS: Record<string, { ruta: string; label: string; sesion?: boolean }
   ficha_pais: { ruta: '/pais', label: 'Ficha de país' },
   acerca: { ruta: '/acerca', label: 'Acerca de GLOBO' },
   ingresar: { ruta: '/ingresar', label: 'Iniciar sesión' },
-  interacciones: { ruta: '/app/interacciones', label: 'Interacciones', sesion: true },
+  interacciones: { ruta: '/interacciones', label: 'Interacciones', sesion: false },
   nueva_interaccion: { ruta: '/app/interacciones/nueva', label: 'Nueva interacción', sesion: true },
   reportes: { ruta: '/app/reportes', label: 'Reportes', sesion: true },
   relacionamiento: { ruta: '/app/relacionamiento', label: '¿Con quién conversar?', sesion: true },

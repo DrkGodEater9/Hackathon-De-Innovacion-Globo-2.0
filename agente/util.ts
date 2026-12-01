@@ -99,10 +99,11 @@ export const recortar = (s: string, n: number) => (s.length > n ? s.slice(0, n -
 
 /** Arma la parte ?a=1&a=2&b=3 de un enlace con filtros (mismos parámetros que usan las páginas). */
 export function consulta(sel: Record<string, string[] | undefined>) {
-  const p = new URLSearchParams();
-  for (const [k, vs] of Object.entries(sel)) for (const v of vs ?? []) p.append(k, v);
-  const s = p.toString();
-  return s ? `?${s}` : '';
+  // Sin URLSearchParams: Google Apps Script no lo tiene. Los espacios van como «+», igual que antes.
+  const codificar = (x: string) => encodeURIComponent(x).replace(/%20/g, '+');
+  const partes: string[] = [];
+  for (const [k, vs] of Object.entries(sel)) for (const v of vs ?? []) partes.push(`${codificar(k)}=${codificar(v)}`);
+  return partes.length ? `?${partes.join('&')}` : '';
 }
 
 /** Puntaje simple de coincidencia de palabras clave (para búsquedas por texto libre). */

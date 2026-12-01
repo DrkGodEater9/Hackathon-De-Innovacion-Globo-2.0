@@ -1,5 +1,5 @@
 // Tipos compartidos entre la interfaz del asistente (src/components/Asistente.tsx) y el backend de agentes (agente/).
-// Este archivo no importa nada para que lo puedan usar el navegador, Node y Deno (Supabase).
+// Este archivo no importa nada para que lo puedan usar el navegador, Node y Google Apps Script.
 
 export interface FuenteNoticia {
   nombre: string;

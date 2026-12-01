@@ -37,6 +37,8 @@ export interface EventoHistorial {
   fecha: string; // ISO
   usuario: string;
   rol?: Rol;
+  /** Entidad de quien hizo el cambio (la trazabilidad pública muestra rol y entidad, no el nombre). */
+  entidadId?: string;
   accion: string;
   comentario?: string;
 }
