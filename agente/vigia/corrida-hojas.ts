@@ -89,6 +89,10 @@ export async function vigiaEnHojas(d: DepsCorridaHojas): Promise<ResumenCorrida>
     previos: [...previos, ...r.hallazgos.map((h) => ({ url: h.url, titulo: h.titulo }))],
     hoy: d.hoy,
     maxIA: d.maxIARadar ?? 20,
+    // Los feeds de Noticias ONU traen 30 notas que cubren varias semanas y publican pocas por día y tema: con 10 notas y 7 días
+    // casi todo quedaba fuera (2 noticias por corrida). Se leen todas y se usa la misma ventana de 30 días que muestra la página.
+    maxPorFuente: 30,
+    diasMaximos: 30,
     hayTiempo: d.hayTiempo,
   });
   if (radar.noticias.length) d.almacen.upsert('noticias', filasDeRadar(radar.noticias, fuentes, radar.clasificadasConIA));
