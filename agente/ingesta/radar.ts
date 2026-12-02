@@ -79,7 +79,7 @@ export async function correrRadar(d: DepsRadar): Promise<ResultadoRadar> {
       if (c.conIA) clasificadasConIA.add(id);
       noticias.push({
         id, fecha: it.fecha, hora: it.hora, titular: it.titulo, resumen: c.resumen, ambito, senal: c.senal,
-        paises: c.paises, aliados: c.aliados, proyecto: c.proyecto, lectura: c.lectura,
+        paises: c.paises, aliados: c.aliados, proyecto: c.proyecto, lectura: c.lectura, pdd: c.pdd,
         fuente: { nombre: f.nombre, url: it.enlace, tipo: 'nota' },
         // La foto de la nota si el feed la trae (https); si no, la ilustración propia del ámbito.
         imagen: it.imagen ?? IMAGEN_AMBITO[ambito], imagenAlt: it.imagen ? `Imagen de la nota: ${it.titulo}`.slice(0, 200) : `Ilustración de la sección ${ambito}`,

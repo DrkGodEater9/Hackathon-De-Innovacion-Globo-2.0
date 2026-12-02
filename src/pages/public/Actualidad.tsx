@@ -117,7 +117,7 @@ export default function Actualidad() {
             <li key={i.id}>
               <span className="agenda-date">{fecha(i.fechaInicio)}</span>
               <span>
-                <strong className="small" style={{ display: 'block' }}>{i.nombre}</strong>
+                <Link to={`/interacciones/${i.id}`} className="row-link small" style={{ display: 'block', fontWeight: 700 }}>{i.nombre}</Link>
                 <span className="small muted">{i.tipoColaboracion} · {entidadPorId.get(i.entidadId)?.sigla}</span>
               </span>
             </li>

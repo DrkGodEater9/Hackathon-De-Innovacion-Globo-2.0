@@ -3,6 +3,7 @@
 // falla o todavía no hay ninguna real, se usan las simuladas del prototipo (y la página lo avisa).
 
 import { useEffect, useState } from 'react';
+import { programaPorCodigo } from '../data/pdd';
 import { AMBITOS, HOY, NOTICIAS, SENALES, type Noticia } from '../data/radar';
 import { apiRemota, llamarApi } from './apiCliente';
 
@@ -20,6 +21,14 @@ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const https = (u: unknown): u is string => typeof u === 'string' && /^https:\/\//.test(u);
 const textos = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
+/** Plan de desarrollo clasificado por el servidor: solo códigos que existen en la lista cerrada; si no queda ninguno, se calcula por palabras. */
+function pddDeApi(x: unknown): Noticia['pdd'] {
+  const p = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const programas = (Array.isArray(p.programas) ? p.programas : []).map(Number).filter((c) => programaPorCodigo.has(c)).slice(0, 3);
+  if (!programas.length) return undefined;
+  return { objetivo: programaPorCodigo.get(programas[0])!.objetivo, programas, motivo: typeof p.motivo === 'string' && p.motivo.trim() ? p.motivo.trim().slice(0, 300) : undefined };
+}
+
 /** Valida lo que llega del servidor: lo que no tenga la forma esperada se descarta (nunca se confía en su forma). */
 export function noticiasDeApi(datos: Record<string, unknown>): Noticia[] {
   const lista = Array.isArray(datos.noticias) ? datos.noticias : [];
@@ -36,7 +45,7 @@ export function noticiasDeApi(datos: Record<string, unknown>): Noticia[] {
       proyecto: typeof n.proyecto === 'string' ? n.proyecto : undefined, lectura: typeof n.lectura === 'string' ? n.lectura : '',
       fuente: { nombre: fuente.nombre, url: fuente.url, tipo: fuente.tipo === 'referencia' ? 'referencia' : 'nota' },
       imagen, imagenAlt: typeof n.imagenAlt === 'string' ? n.imagenAlt : '', url: https(n.url) ? n.url : undefined,
-      simulada: false, origen: n.origen === 'vigia' ? 'vigia' : 'radar',
+      simulada: false, origen: n.origen === 'vigia' ? 'vigia' : 'radar', pdd: pddDeApi(n.pdd),
     }];
   }).sort((a, b) => `${b.fecha} ${b.hora}`.localeCompare(`${a.fecha} ${a.hora}`));
 }

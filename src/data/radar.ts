@@ -66,6 +66,8 @@ export interface Noticia {
   origen?: 'radar' | 'vigia' | 'simulada';
   /** Id del hallazgo del Vigía que la originó. */
   hallazgoId?: string;
+  /** Con qué objetivo y programas del Plan Distrital de Desarrollo se relaciona (lo clasifica la IA al ingerirla; sin él se calcula por palabras). */
+  pdd?: { objetivo: number | null; programas: number[]; motivo?: string };
 }
 
 /** Ilustración propia por ámbito (sin derechos de terceros). En producción se usa la og:image de la nota original. */

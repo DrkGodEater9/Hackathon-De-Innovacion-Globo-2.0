@@ -42,11 +42,20 @@ export const filaANoticia = (f: FilaNoticia): Noticia => ({
   imagen: f.imagen ?? '', imagenAlt: f.imagen_alt ?? '', fuente: { nombre: f.fuente_nombre, url: f.fuente_url, tipo: f.fuente_tipo },
   url: f.url ?? undefined, simulada: f.simulada,
   origen: f.origen === 'vigia' || f.origen === 'radar' ? f.origen : f.simulada ? 'simulada' : undefined,
+  pdd: pddDeFila(f),
 });
+
+/** El plan de desarrollo guardado en la fila (solo programas que existen en la lista cerrada); undefined si la fila no lo trae. */
+function pddDeFila(f: ColumnasVigia): Noticia['pdd'] {
+  const programas = (f.pdd_programas ?? []).filter((p) => programaPorCodigo.has(p));
+  if (!programas.length) return undefined;
+  return { objetivo: f.pdd_objetivo || programaPorCodigo.get(programas[0])!.objetivo, programas, motivo: f.justificacion?.trim() || undefined };
+}
 export const noticiaAFila = (n: Noticia): FilaNoticia => ({
   id: n.id, fecha: n.fecha, hora: n.hora || null, titular: n.titular, resumen: n.resumen, ambito: n.ambito, senal: n.senal, paises: n.paises,
   aliados: n.aliados, proyecto: n.proyecto ?? null, lectura: n.lectura, imagen: n.imagen || null, imagen_alt: n.imagenAlt || null,
   fuente_nombre: n.fuente.nombre, fuente_url: n.fuente.url, fuente_tipo: n.fuente.tipo, url: n.url ?? null, simulada: n.simulada,
+  ...(n.pdd ? { pdd_objetivo: n.pdd.objetivo, pdd_programas: n.pdd.programas, justificacion: n.pdd.motivo ?? null } : {}),
 });
 
 /** Si la fila la publicó el Vigía, usa su clasificación guardada; si no, la reclasifica por palabras. */

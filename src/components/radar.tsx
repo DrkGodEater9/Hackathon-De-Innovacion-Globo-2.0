@@ -4,7 +4,8 @@ import { PROYECTOS, SENALES, type Noticia, type Senal } from '../data/radar';
 import type { Interaccion } from '../data/types';
 import { fecha, num } from '../lib/format';
 import { NIVELES, type Nivel } from '../lib/relacionamiento';
-import { interesDeNoticia } from '../lib/vigia';
+import { etiquetaPrograma, objetivoPorCodigo, programaPorCodigo, type ProgramaPDD } from '../data/pdd';
+import { hallazgoDeNoticia, interesDeNoticia } from '../lib/vigia';
 import { Icon } from './Icon';
 import { MeInteresa } from './MeInteresa';
 
@@ -31,10 +32,22 @@ export function relacionadas(n: Noticia, its: Interaccion[]) {
   return its.filter((i) => i.aliados.some((a) => ids.has(a.aliadoId) || paises.has(aliadoPorId.get(a.aliadoId)?.pais ?? ''))).length;
 }
 
+/** Con qué objetivo y programas del Plan Distrital de Desarrollo se relaciona la noticia (por su proyecto y por palabras). */
+function planDeNoticia(n: Noticia) {
+  // Lo que clasificó la IA al ingerirla; si la noticia no lo trae (simuladas, antiguas), se calcula por palabras.
+  const codigos = n.pdd?.programas.length ? n.pdd.programas : hallazgoDeNoticia(n).pdd.programas;
+  const programas = codigos.map((c) => programaPorCodigo.get(c)).filter((p): p is ProgramaPDD => !!p);
+  const objetivo = programas.length ? objetivoPorCodigo.get(programas[0].objetivo) : undefined;
+  return objetivo ? { objetivo, programas, motivo: n.pdd?.programas.length ? n.pdd.motivo : undefined } : null;
+}
+
 /** Tarjeta de una noticia del radar con su cruce con GLOBO. */
 export function NoticiaCard({ n, its, compacta = false }: { n: Noticia; its: Interaccion[]; compacta?: boolean }) {
   const proyecto = PROYECTOS.find((p) => p.id === n.proyecto);
   const rel = relacionadas(n, its);
+  // Siempre hay a dónde ir: la nota original o, si no la hay (simuladas), el sitio oficial de la fuente.
+  const destino = n.url && !n.simulada ? n.url : n.fuente.url;
+  const pdd = planDeNoticia(n);
   return (
     <article className={`news ${compacta ? 'news-compact' : ''}`}>
       <div className="row" style={{ gap: 8 }}>
@@ -42,9 +55,24 @@ export function NoticiaCard({ n, its, compacta = false }: { n: Noticia; its: Int
         <span className="small muted">{n.ambito} · {fecha(n.fecha)} {n.hora}</span>
         {n.simulada && <Simulado />}
       </div>
-      <h3 className="news-title">{n.titular}</h3>
+      <h3 className="news-title">
+        <a href={destino} target="_blank" rel="noopener noreferrer" className="news-link">
+          {n.titular}<span className="sr-only"> (se abre en otra pestaña)</span>
+        </a>
+      </h3>
       {!compacta && <p className="small" style={{ margin: '4px 0 8px' }}>{n.resumen}</p>}
       <p className="news-reading small"><Icon name="info" size={14} /> <span><strong>Lectura para Bogotá:</strong> {n.lectura}</span></p>
+      {pdd && (
+        <p className="news-reading news-pdd small">
+          <Icon name="building" size={14} />
+          <span>
+            <strong>Plan de Desarrollo «Bogotá camina segura»:</strong>{' '}
+            Objetivo {pdd.objetivo.codigo}, {pdd.objetivo.nombre}.{' '}
+            {pdd.programas.length === 1 ? 'Programa' : 'Programas'}: {pdd.programas.map((p) => etiquetaPrograma(p)).join('; ')}.
+            {pdd.motivo && <> {pdd.motivo}</>}
+          </span>
+        </p>
+      )}
       {!compacta && (
         <div className="row small" style={{ gap: 6, marginTop: 8 }}>
           {proyecto && <span className="tag"><Icon name="building" size={12} /> {proyecto.nombre}</span>}
@@ -55,9 +83,12 @@ export function NoticiaCard({ n, its, compacta = false }: { n: Noticia; its: Int
           {n.origen === 'radar' && !n.simulada && <span className="tag"><Icon name="clock" size={12} /> Radar automático</span>}
         </div>
       )}
-      {!compacta && !n.simulada && n.url && (
+      {!compacta && (
         <p className="small" style={{ margin: '8px 0 0' }}>
-          <a href={n.url} target="_blank" rel="noopener noreferrer">Leer la nota en {n.fuente.nombre}<span className="sr-only"> (se abre en otra pestaña)</span></a>
+          <a href={destino} target="_blank" rel="noopener noreferrer">
+            {n.url && !n.simulada ? `Leer la nota en ${n.fuente.nombre}` : `Ver la fuente oficial: ${n.fuente.nombre.replace(/^Sitio oficial: /, '')}`}
+            <span className="sr-only"> (se abre en otra pestaña)</span>
+          </a>
         </p>
       )}
       {!compacta && (() => { const i = interesDeNoticia(n); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={n.titular} tipo="noticia" />; })()}

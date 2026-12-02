@@ -27,7 +27,8 @@ import { crearLimitadorVentana, contadoresEnMemoria } from '../limite.ts';
 import { aCelda, crearAlmacenMemoria, crearRepositorioHojas, deCelda, MAX_CELDA } from '../repositorio/hojas.ts';
 import { filasSemillas } from '../semillas.ts';
 import { vigiaEnHojas } from '../vigia/corrida-hojas.ts';
-import { correrRadar, idNoticiaRadar } from '../ingesta/radar.ts';
+import { correrRadar, filasDeRadar, idNoticiaRadar } from '../ingesta/radar.ts';
+import { filaANoticia } from '../repositorio/filas.ts';
 import type { ItemRss } from '../ingesta/rss.ts';
 import { pausasEnMemoria, type Transporte } from '../llm.ts';
 
@@ -586,6 +587,19 @@ console.log('\n14. Radar automático (noticias reales para Actualidad)');
   const m = r2.noticias[0];
   ok(r2.noticias.length === 1 && r2.conIA === 2 && r2.clasificadasConIA.has(m.id), 'con IA: la nota irrelevante (según el modelo) no se publica', r2.descartes);
   ok(m.senal === 'oportunidad' && m.proyecto === 'electrica' && m.paises.includes('410') && m.aliados.length === 0 && (m.ambito as string) !== 'Ámbito inventado', 'con IA: un ámbito o un aliado inventados se corrigen; el país se pasa a su código', m);
+  // Plan de desarrollo: lo que dice el modelo se valida contra la lista cerrada (códigos inventados fuera, máximo 3, el objetivo sale del primero).
+  const conPlan: ClienteLLM = {
+    disponible: true, proveedores: ['simulado'],
+    async completar() {
+      return { mensaje: { content: JSON.stringify({ relevante: true, ambito: 'Cooperación', senal: 'oportunidad', paises: [], aliados: [], proyecto: null, resumen: 'R.', lectura: 'L.', pdd_programas: [26, 999, 26, 28, 25, 12], pdd_motivo: 'Apoya la movilidad sostenible de la ciudad.' }) }, proveedor: 'simulado', modelo: 'x' };
+    },
+  };
+  const rp = await correrRadar({ fuentes: [fuente], leer: () => [items[0]], llm: conPlan, previos: [], hoy: HOY, maxIA: 20 });
+  const pp = rp.noticias[0]?.pdd;
+  ok(!!pp && pp.programas.join() === '26,28,25' && pp.objetivo === 4 && pp.motivo === 'Apoya la movilidad sostenible de la ciudad.', 'con IA: el plan de desarrollo se valida (sin códigos inventados, máximo 3, objetivo del primero) y guarda el motivo', pp);
+  const filaPlan = filasDeRadar(rp.noticias, [], rp.clasificadasConIA)[0] as Record<string, unknown>;
+  ok(JSON.stringify(filaPlan.pdd_programas) === '[26,28,25]' && filaPlan.pdd_objetivo === 4 && filaPlan.justificacion === pp?.motivo, 'el plan viaja a las columnas pdd_* y justificacion de la hoja noticias', filaPlan);
+  ok(filaANoticia(filaPlan as never).pdd?.programas.join() === '26,28,25', 'y al leer la fila vuelve a la noticia con su plan de desarrollo');
   const r3 = await correrRadar({ fuentes: [fuente], leer: () => items.slice(0, 1), llm: conIA, previos: [], hoy: HOY, maxIA: 0 });
   ok(r3.conIA === 0 && r3.sinIA === 1, 'pasado el tope de IA (RADAR_MAX_IA) clasifica por palabras');
 
