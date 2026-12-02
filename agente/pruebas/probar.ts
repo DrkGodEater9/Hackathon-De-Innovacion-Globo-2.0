@@ -365,7 +365,9 @@ console.log('\n9. Apps Script: hojas de cálculo (esquemas, celdas y repositorio
   ok((await hojas.intereses()).get('OF-1')?.total === 2, 'los conteos de interés salen de la hoja');
 
   const sumas = filasSemillas();
-  ok(sumas.fuentes.filter((x) => x.activa).length === 1 && sumas.fuentes.filter((x) => x.activa).every((x) => x.verificada_por), 'solo la fuente que el equipo ya tenía activa nace activa y verificada; las demás esperan a la Consejería');
+  ok(sumas.fuentes.filter((x) => x.activa).length === 7 && sumas.fuentes.filter((x) => x.activa).every((x) => x.verificada_por && (x.dominios as string[]).includes('news.un.org')), 'solo los 7 feeds de Noticias ONU nacen activos y verificados; las demás fuentes esperan a la Consejería');
+  ok(!sumas.fuentes.some((x) => /news\/all\/rss/.test(String(x.url))), 'ya no se usa el feed general de Noticias ONU (llega vacío)');
+  ok(new Set(sumas.fuentes.map((x) => x.nombre)).size === sumas.fuentes.length, 'los nombres de las fuentes son únicos (la corrida los usa para atar cada hallazgo a su fuente)');
   ok(!sumas.noticias.some((n) => n.origen === 'vigia') && !sumas.ofertas.some((o) => o.origen === 'vigia'), 'las semillas no suben los hallazgos SIMULADOS del Vigía');
 }
 

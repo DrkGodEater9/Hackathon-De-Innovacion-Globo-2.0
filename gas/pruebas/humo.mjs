@@ -118,9 +118,9 @@ ok(post({ accion: 'admin', op: 'estado', token: 'incorrecto' }).estado === 401, 
 ok(post({ accion: 'admin', op: 'estado' }).estado === 401, 'admin sin token → 401');
 const t0 = Date.now();
 const semillas = post({ accion: 'admin', token: TOKEN, op: 'semillas' });
-ok(semillas.ok && semillas.resultado.interacciones === 4061 && semillas.resultado.ofertas > 600 && semillas.resultado.fuentes === 16, `cargarSemillas sube ofertas, noticias, ${semillas.resultado?.interacciones} interacciones y fuentes (${((Date.now() - t0) / 1000).toFixed(1)} s)`, semillas);
+ok(semillas.ok && semillas.resultado.interacciones === 4061 && semillas.resultado.ofertas > 600 && semillas.resultado.fuentes === 22, `cargarSemillas sube ofertas, noticias, ${semillas.resultado?.interacciones} interacciones y fuentes (${((Date.now() - t0) / 1000).toFixed(1)} s)`, semillas);
 const cuenta = (n) => Math.max(0, (E.hojas.get(n)?.getLastRow() ?? 0) - 1);
-ok(cuenta('ofertas') === semillas.resultado.ofertas && cuenta('interacciones') === 4061 && cuenta('fuentes') === 16, 'las hojas tienen las filas esperadas (la hoja de noticias, con 36 columnas, también cupo)', { ofertas: cuenta('ofertas'), interacciones: cuenta('interacciones'), noticias: cuenta('noticias') });
+ok(cuenta('ofertas') === semillas.resultado.ofertas && cuenta('interacciones') === 4061 && cuenta('fuentes') === 22, 'las hojas tienen las filas esperadas (la hoja de noticias, con 36 columnas, también cupo)', { ofertas: cuenta('ofertas'), interacciones: cuenta('interacciones'), noticias: cuenta('noticias') });
 const celdasRaras = [];
 for (const [n, h] of E.hojas) for (const [k, v] of h.celdas) if (v && typeof v === 'object') celdasRaras.push(`${n}!${k}`);
 ok(celdasRaras.length === 0, 'ninguna celda se convirtió en fecha ni fórmula (todas las de texto tienen formato «@»)', celdasRaras.slice(0, 3));

@@ -69,10 +69,28 @@ function configurar() {
 
 interface Entorno { deps: DepsNucleo; almacen: AlmacenHojas; uso: Uso }
 
+/**
+ * El secreto de sesión es un valor aleatorio interno (nadie tiene que conocerlo). Si falta —por ejemplo, porque se subió el código
+ * nuevo y no se volvió a ejecutar configurar()— se crea aquí, una sola vez y dentro del bloqueo del script, para que el inicio de
+ * sesión no falle con «sin_configurar». Si ya existe no se toca: cambiarlo cerraría todas las sesiones e invalidaría los usuarios.
+ */
+function asegurarSecretoSesion() {
+  const p = PropertiesService.getScriptProperties();
+  if (p.getProperty('SESION_SECRETO')) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20_000);
+  try {
+    if (!p.getProperty('SESION_SECRETO')) p.setProperty('SESION_SECRETO', Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid());
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function construir(inicio: number = Date.now()): Entorno {
   const env = leerEnvGas;
   const idHoja = env('SHEET_ID');
   if (!idHoja) throw new SinConfigurar('Falta SHEET_ID en las propiedades del script. Ejecuta configurar() y llénalo.');
+  asegurarSecretoSesion();
   const config = leerConfig(env);
   const uso: Uso = { http: 0 };
   const llm = crearClienteLLM(config.proveedores, config.timeoutMs, {
