@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
+import { abrirPreferenciasMedicion } from '../../components/BannerMedicion';
 import { TIPOLOGIA } from '../../data/catalogos';
+import { useConsentimiento } from '../../lib/analitica/react';
 
 export default function Acerca() {
+  const consentimiento = useConsentimiento();
   return (
     <div className="container" style={{ paddingTop: 32, maxWidth: 880 }}>
       <nav className="breadcrumb" aria-label="Ruta de navegación"><a href="#/">Inicio</a> / Acerca de GLOBO</nav>
@@ -39,15 +42,32 @@ export default function Acerca() {
           <p className="small"><Link to="/tipologia">Ver la tipología completa con definiciones</Link></p>
         </section>
 
-        <section className="card card-pad" id="datos">
-          <h2>Tratamiento de la información</h2>
+        <section className="card card-pad" id="datos" aria-labelledby="datos-t">
+          <h2 id="datos-t">Política de tratamiento de datos</h2>
           <p>
-            Solo se publican las interacciones aprobadas. GLOBO observa la Ley 1712 de 2014 de transparencia y acceso a la información
-            pública y la Ley 1581 de 2012 de protección de datos personales: los datos de personas naturales no se publican.
+            GLOBO observa la Ley 1712 de 2014 de transparencia y acceso a la información pública y la Ley 1581 de 2012 de protección de datos
+            personales. Por transparencia sobre lo que hace la Consejería, cualquier persona puede consultar todas las interacciones, aprobadas o
+            no, con su estado a la vista. Los datos de personas naturales no se publican: la trazabilidad muestra el rol y la entidad, no el nombre.
           </p>
+
+          <h3 id="medicion">Medición del uso de la plataforma</h3>
+          <dl className="dl">
+            <div><dt>Qué se mide</dt><dd>Páginas vistas (sin parámetros ni identificadores), búsquedas y preguntas al asistente (truncadas a 60 y 100 caracteres, sin correos, teléfonos ni números largos), filtros usados, descargas, clics en elementos marcados, inicios de sesión y acciones de gestión, el tipo de dispositivo (celular o escritorio) y el origen simplificado (directo, interno o externo).</dd></div>
+            <div><dt>Para qué</dt><dd>Saber si el portal sirve: cuánta gente lo consulta, qué busca y no encuentra, qué datos descarga, y así mejorarlo y reportar los indicadores de éxito del reto.</dd></div>
+            <div><dt>Qué NO se guarda</dt><dd>Dirección IP, documento de identidad, nombre, correo ni lo que se escribe en los formularios. Tampoco se usan Google Analytics, Hotjar ni otras herramientas de terceros: la medición es propia y no sale de la plataforma.</dd></div>
+            <div><dt>Con qué identificadores</dt><dd>Un código aleatorio de sesión (se borra al cerrar la pestaña) y un código aleatorio de visitante, solo para contar quién vuelve (se borra a los 12 meses). No identifican a la persona.</dd></div>
+            <div><dt>Por cuánto tiempo</dt><dd>12 meses. Pasado ese plazo los eventos se eliminan automáticamente.</dd></div>
+            <div><dt>Cómo rechazarla</dt><dd>En el aviso del primer ingreso elige «Rechazar». Puedes cambiar la decisión cuando quieras con «Preferencias de medición», en el pie de página. Si rechazas, no se guarda nada que te identifique y se borra lo que hubiera en este navegador. Rechazarla no limita ninguna función del sitio.</dd></div>
+            <div><dt>Tus derechos</dt><dd>Como titular puedes conocer, actualizar, rectificar y suprimir tus datos, y revocar la autorización (Ley 1581 de 2012). Escríbenos por el <Link to="/buzon">buzón de sugerencias</Link> indicando «solicitud de información».</dd></div>
+          </dl>
+          <p>
+            <button type="button" className="btn btn-secondary" onClick={abrirPreferenciasMedicion}>Cambiar mi decisión de medición</button>
+            <span className="small muted" style={{ marginLeft: 12 }} aria-live="polite">Decisión actual: {consentimiento === 'medicion' ? 'solo medición' : consentimiento === 'rechazo' ? 'rechazada' : 'aún no has elegido'}.</span>
+          </p>
+
           <div className="notice notice-info">
             <Icon name="info" />
-            <span>En este prototipo todos los registros son sintéticos y se generan automáticamente con fines demostrativos.</span>
+            <span>En este prototipo todos los registros son sintéticos y se generan automáticamente con fines demostrativos. La medición real queda guardada solo en tu navegador.</span>
           </div>
         </section>
 

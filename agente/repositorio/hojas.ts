@@ -1,5 +1,5 @@
 // Repositorio sobre Google Sheets (pestañas = tablas, primera fila = encabezados), con los MISMOS nombres de tabla y de
-// columna que supabase/migrations/*.sql. Así el frontend, el chat y el Vigía no cambian: solo cambia dónde se guarda.
+// columna que el esquema de ESQUEMAS. Así el frontend, el chat y el Vigía no cambian: solo cambia dónde se guarda.
 //
 // Este archivo es lógica pura (sin SpreadsheetApp): define los esquemas, convierte celdas y arma el repositorio sobre una
 // interfaz `AlmacenHojas`. La implementación real con SpreadsheetApp está en agente/gas/hojas-gas.ts, y hay una en memoria
@@ -10,7 +10,7 @@ import type { Noticia } from '../../src/data/radar.ts';
 import type { Interaccion } from '../../src/data/types.ts';
 import type { Oferta } from '../../src/lib/oferta.ts';
 import { conClasificacion, filaANoticia, filaAOferta, type FilaNoticia, type FilaOferta } from './filas.ts';
-import type { ConteoInteres, RegistroUso, Repositorio } from './tipos.ts';
+import type { ConteoInteres, RegistroUso, Repositorio, UsuarioRegistro } from './tipos.ts';
 
 // ---------- Esquemas ----------
 
@@ -59,13 +59,18 @@ export const ESQUEMAS = {
     ],
   },
   // `datos` guarda el objeto Interaccion completo como JSON (límite de Sheets: 50.000 caracteres por celda).
-  interacciones: { columnas: [...T('id', 'flujo', 'fecha_registro', 'entidad_id'), ['datos', 'json'], ...T('actualizado_en')] },
+  // `origen`: 'semilla' (carga inicial) o 'usuario' (la creó o modificó una persona desde la aplicación).
+  interacciones: { columnas: [...T('id', 'flujo', 'fecha_registro', 'entidad_id', 'origen'), ['datos', 'json'], ...T('actualizado_en')] },
   intereses: { autoId: true, columnas: [...N('id'), ...T('hallazgo_tipo', 'hallazgo_id'), ...TN('perfil', 'comentario'), ...T('huella', 'creado_en')] },
   vigia_corridas: {
     autoId: true,
     columnas: [...N('id'), ...T('inicio'), ...TN('fin'), ...N('leidas', 'nuevas', 'descartadas', 'con_ia', 'sin_ia'), ['errores', 'jsonLista'], ['informe', 'jsonLista'], ...N('tokens'),
       // Solo en Sheets: cuánta cuota de Apps Script (~20.000 llamadas UrlFetch por día) gastó la corrida.
       ...N('llamadas_http', 'duracion_s'), ...B('cortada')],
+  },
+  // Cuentas de acceso. El documento NO se guarda: solo `llave_documento` (hash con secreto) y la clave como hash con sal propia.
+  usuarios: {
+    columnas: [...T('id', 'nombre', 'correo', 'rol', 'entidad_id', 'llave_documento', 'sal', 'clave_hash'), ...B('activo'), ...T('creado_en')],
   },
   hallazgos_historial: { autoId: true, columnas: [...N('id'), ...T('hallazgo_tipo', 'hallazgo_id', 'fecha'), ...TN('rol', 'entidad_id'), ...T('accion'), ...TN('comentario')] },
   chat_logs: {
@@ -253,6 +258,31 @@ export function crearRepositorioHojas(almacen: AlmacenHojas): Repositorio {
       if (ya) return false;
       almacen.insertar('intereses', [{ hallazgo_tipo: r.tipo, hallazgo_id: r.clave, perfil: r.perfil ?? null, comentario: r.comentario ?? null, huella: r.huella }]);
       return true;
+    },
+
+    interaccionPorId: async (id: string): Promise<Interaccion | null> => (almacen.leer('interacciones').find((f) => f.id === id)?.datos as Interaccion | undefined) ?? null,
+
+    siguienteIdInteraccion: async (anio: string): Promise<string> => {
+      const max = almacen.leer('interacciones').reduce((m, f) => (String(f.id).startsWith(anio + '-') ? Math.max(m, Number(String(f.id).slice(5)) || 0) : m), 0);
+      return `${anio}-${String(max + 1).padStart(4, '0')}`;
+    },
+
+    guardarInteraccion: async (i: Interaccion) => {
+      almacen.upsert('interacciones', [{ id: i.id, flujo: i.flujo, fecha_registro: i.fechaRegistro, entidad_id: i.entidadId, origen: 'usuario', datos: i }]);
+    },
+
+    interaccionesDeUsuarios: async (): Promise<Interaccion[]> =>
+      almacen.leer('interacciones').filter((f) => f.origen === 'usuario').map((f) => f.datos as Interaccion).filter(Boolean),
+
+    usuarioPorLlave: async (llave: string): Promise<UsuarioRegistro | null> => {
+      const f = almacen.leer('usuarios').find((x) => x.llave_documento === llave);
+      return f
+        ? { id: String(f.id), nombre: String(f.nombre), correo: String(f.correo), rol: f.rol as UsuarioRegistro['rol'], entidadId: String(f.entidad_id), llaveDocumento: String(f.llave_documento), sal: String(f.sal), claveHash: String(f.clave_hash), activo: f.activo === true }
+        : null;
+    },
+
+    guardarUsuario: async (u: UsuarioRegistro) => {
+      almacen.upsert('usuarios', [{ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, entidad_id: u.entidadId, llave_documento: u.llaveDocumento, sal: u.sal, clave_hash: u.claveHash, activo: u.activo }]);
     },
 
     registrarUso: async (r: RegistroUso) => {

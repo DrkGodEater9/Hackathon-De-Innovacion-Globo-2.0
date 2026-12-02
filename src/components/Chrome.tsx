@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { entidadPorId } from '../data/catalogos';
+import { ROLES } from '../data/types';
+import { esAdmin, puedeVerBuzon } from '../lib/permisos';
 import { useStore } from '../state/store';
+import { abrirPreferenciasMedicion, BannerMedicion } from './BannerMedicion';
 import { Asistente } from './Asistente';
 import { Icon } from './Icon';
 
@@ -84,11 +87,12 @@ export function PublicHeader() {
           <span className="sr-only">Menú</span>
         </button>
         <nav id="nav-publica" className={`nav-main ${open ? 'open' : ''}`} aria-label="Navegación principal">
-          <NavLink to="/" end>Inicio</NavLink>
-          <NavLink to="/actualidad">Actualidad</NavLink>
-          <NavLink to="/indices">Índices</NavLink>
-          <NavLink to="/oportunidades">Oportunidades</NavLink>
-          <NavLink to="/interacciones">Interacciones</NavLink>
+          <NavLink to="/" end data-track="nav-inicio">Inicio</NavLink>
+          <NavLink to="/actualidad" data-track="nav-actualidad">Actualidad</NavLink>
+          <NavLink to="/indices" data-track="nav-indices">Índices</NavLink>
+          <NavLink to="/oportunidades" data-track="nav-oportunidades">Oportunidades</NavLink>
+          <NavLink to="/interacciones" data-track="nav-interacciones">Interacciones</NavLink>
+          <NavLink to="/datos-abiertos" data-track="nav-datos-abiertos">Datos abiertos</NavLink>
           {usuario ? (
             <>
               <NavLink to="/app/reportes">Reportes</NavLink>
@@ -99,7 +103,7 @@ export function PublicHeader() {
           ) : (
             <>
               <NavLink to="/acerca">Acerca de GLOBO</NavLink>
-              <Link to="/ingresar" className="btn btn-primary btn-sm" style={{ color: '#fff', marginLeft: 8 }}>
+              <Link to="/ingresar" data-track="iniciar-sesion" className="btn btn-primary btn-sm" style={{ color: '#fff', marginLeft: 8 }}>
                 <Icon name="login" size={16} /> Iniciar sesión
               </Link>
             </>
@@ -109,9 +113,12 @@ export function PublicHeader() {
       {usuario && (
         <div className="session-bar">
           <div className="container">
-            <span><Icon name="building" size={14} /> {entidadPorId.get(usuario.entidadId)?.nombre}</span>
+            <span><Icon name="building" size={14} /> {entidadPorId.get(usuario.entidadId)?.nombre} · {ROLES[usuario.rol].nombre}</span>
             <span className="row" style={{ gap: 4 }}>
-              <Link to="/app/vigia" className="btn btn-ghost btn-sm"><Icon name="eye" size={16} /> Vigía internacional</Link>
+              {esAdmin(usuario) && <Link to="/app/vigia" className="btn btn-ghost btn-sm"><Icon name="eye" size={16} /> Vigía internacional</Link>}
+              {esAdmin(usuario) && <Link to="/app/tendencias" className="btn btn-ghost btn-sm"><Icon name="chart" size={16} /> Tendencias y patrones</Link>}
+              {esAdmin(usuario) && <Link to="/app/uso" className="btn btn-ghost btn-sm"><Icon name="users" size={16} /> Uso de la plataforma</Link>}
+              {puedeVerBuzon(usuario) && <Link to="/app/buzon" className="btn btn-ghost btn-sm"><Icon name="chat" size={16} /> Buzón</Link>}
               <Link to="/app/relacionamiento" className="btn btn-ghost btn-sm"><Icon name="shield" size={16} /> ¿Con quién conversar?</Link>
               <Link to="/app/manual" className="btn btn-ghost btn-sm"><Icon name="download" size={16} /> Descargar manual</Link>
             </span>
@@ -156,8 +163,12 @@ export function Footer() {
             <ul className="small" style={{ listStyle: 'none', padding: 0, margin: 0, lineHeight: 2 }}>
               <li><Link to="/acerca">Acerca de GLOBO</Link></li>
               <li><Link to="/tipologia">Tipología de interacciones</Link></li>
+              <li><Link to="/datos-abiertos">Datos abiertos y API</Link></li>
+              <li><Link to="/buzon">Buzón de sugerencias</Link></li>
+              <li><Link to="/registro">Registro de interesados</Link></li>
               <li><Link to="/acerca#datos">Política de tratamiento de datos</Link></li>
               <li><Link to="/acerca#accesibilidad">Accesibilidad</Link></li>
+              <li><button type="button" className="link-btn" onClick={abrirPreferenciasMedicion}>Preferencias de medición</button></li>
               <li><a href="https://www.alcaldiabogota.gov.co" target="_blank" rel="noreferrer">alcaldiabogota.gov.co</a></li>
             </ul>
           </div>
@@ -197,6 +208,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </main>
       <Footer />
       <Asistente />
+      <BannerMedicion />
     </>
   );
 }

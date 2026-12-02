@@ -1,6 +1,6 @@
 # Backend en Google Apps Script
 
-El frontend (Vite + React) se publica en **Vercel** como sitio estático. El backend es una **aplicación web de Google Apps Script** que usa **Google Sheets como base de datos**. Ya no se usa Supabase (`supabase/` queda archivado como alternativa).
+El frontend (Vite + React) se publica en **Vercel** como sitio estático. El backend es una **aplicación web de Google Apps Script** que usa **Google Sheets como base de datos**. (Una versión anterior usó Supabase; se retiró del repositorio y sigue en el historial de git.)
 
 ```
 Navegador (Vercel, estático, HashRouter: no necesita reglas de reescritura)
@@ -12,7 +12,7 @@ Apps Script, aplicación web  (Ejecutar como: yo · Acceso: cualquier persona)
    ├─ PropertiesService → llaves de IA y secretos (nunca en el repo ni en el frontend)
    ├─ CacheService      → pausas de llaves de IA, límite de uso, caché de lecturas
    ├─ LockService       → toda escritura a las hojas
-   └─ SpreadsheetApp    → GLOBO_DB (una pestaña por tabla, mismos nombres que supabase/migrations)
+   └─ SpreadsheetApp    → GLOBO_DB (una pestaña por tabla, esquemas en `agente/repositorio/hojas.ts`)
 ```
 
 El agente (`agente/`) sigue siendo el mismo TypeScript; solo cambia **dónde corre** y **dónde guarda los datos**. Los adaptadores de Google están aislados en `agente/gas/` y `agente/entradas/apps-script.ts`.
@@ -22,8 +22,9 @@ El agente (`agente/`) sigue siendo el mismo TypeScript; solo cambia **dónde cor
 | Comando | Qué hace |
 |---|---|
 | `npm run gas:construir` | Empaqueta todo en `gas/Code.js` (un solo archivo; no se sube al repo) |
-| `npm run gas:probar` | Prueba de humo: ejecuta ese paquete **tal cual** en un entorno sin `fetch`/`URL`/`Intl` y con servicios de Google simulados (62 comprobaciones) |
+| `npm run gas:probar` | Prueba de humo: ejecuta ese paquete **tal cual** en un entorno sin `fetch`/`URL`/`Intl` y con servicios de Google simulados (más de 80 comprobaciones, incluido el inicio de sesión) |
 | `npm run gas:subir` | Construye y sube con `clasp push` (necesita `GAS_SCRIPT_ID` y `clasp login`) |
+| `npm run gas:usuarios` | Crea en el backend las dos cuentas de demostración (administrador y funcionario) con su clave: ver «Cuentas y sesión» |
 | `npm run gas:cargar [op]` | Ejecuta una operación de administración en el backend ya desplegado: `semillas` (por defecto), `reclasificar`, `vigia`, `estado` |
 
 ## Primera vez, paso a paso
@@ -59,6 +60,35 @@ Datos que necesitas a mano: el **ID de la hoja** `GLOBO_DB` (el texto largo de s
 
 **Cada vez que cambies el código:** `npm run gas:subir` y, en el editor, *Implementar → Administrar implementaciones → ✏ → Versión: Nueva versión*. Si creas una *implementación nueva* en vez de editar la existente, la URL cambia y hay que actualizar `VITE_API_URL`.
 
+## Cuentas y sesión
+
+El backend valida el ingreso y firma la sesión; ya no confía en lo que diga el navegador.
+
+- **Usuarios en la hoja `usuarios`.** No se guarda el documento ni la clave: solo `llave_documento` (hash del documento con el secreto del script) y `clave_hash` (hash con una sal propia de cada usuario).
+- **`SESION_SECRETO`** lo genera `configurar()` al azar. Con él se firman los tokens (HMAC-SHA256) y se esconden los documentos. Si lo cambias, se cierran todas las sesiones y hay que volver a crear los usuarios.
+- **Token:** dura 8 horas (`SESION_HORAS`, entre 1 y 72). El navegador lo adjunta solo; el chat y el resto lo verifican en el servidor. El campo `sesion: true` que mande un navegador **se ignora**.
+- **Límites del login:** 10 intentos por navegador y 5 por cuenta cada 10 minutos, y 200 por hora en total. Una cuenta inexistente, inactiva o con clave mala recibe la misma respuesta.
+- **Crear cuentas** (solo con `CRON_TOKEN`; la clave debe tener 10 caracteres o más):
+  - Las dos de demostración: `npm run gas:usuarios`.
+  - Una cuenta real: `POST {accion:'admin', token:<CRON_TOKEN>, op:'crear_usuario', id, nombre, rol:'ADMIN'|'ENLACE_ENTIDAD', entidadId, tipoDocumento, documento, clave}`. Para desactivar a alguien, repite la llamada con `activo:false`.
+- **Cuentas de demostración** (públicas, solo para la demo): administrador `1000000001` / `Globo-Admin-2026` y funcionario `1000000002` / `Globo-Func-2026`, con *Cédula de ciudadanía*. **Cámbialas por claves propias antes de cargar datos reales.**
+
+## Interacciones: los permisos se aplican en el servidor
+
+Con `VITE_API_URL`, crear, editar y dar los pasos del flujo (enviar, devolver, validar, aprobar) se hace **en el backend**, con el rol y la entidad del token firmado. El navegador solo manda lo que escribió la persona; el servidor decide el id, el estado y el historial (quién y cuándo).
+
+| Acción de la aplicación web | Quién | Qué comprueba el servidor |
+|---|---|---|
+| `interaccion_guardar` | con token | Funcionario: solo su entidad y solo en borrador o devuelta. Administrador: cualquiera que no esté aprobada. El estado y el id no los elige el navegador |
+| `interaccion_transicion` (`paso`: ENVIAR / DEVOLVER / VALIDAR / APROBAR) | con token | Funcionario: solo ENVIAR de lo suyo. Administrador: devolver (con comentario), validar y aprobar, en el orden del flujo |
+| `interacciones_cambios` | pública | Devuelve solo lo que cambiaron personas, y **sin nombres** si no hay token válido (rol y entidad sí) |
+
+- La lectura, la decisión y la escritura van dentro del bloqueo del script: dos personas guardando a la vez no se pisan ni repiten el id.
+- Las 4.061 interacciones de la carga inicial viajan con la aplicación; en la hoja llevan `origen = semilla`. Lo que escribe una persona queda con `origen = usuario` y es lo único que el navegador pide al servidor.
+- **Si ya habías cargado las semillas antes de este cambio**, borra la pestaña `interacciones` y vuelve a ejecutar `cargarSemillas` para que tenga la columna `origen`.
+- Sin `VITE_API_URL` todo sigue funcionando en el navegador, con las mismas reglas aplicadas en `src/lib/permisos.ts`.
+- Pendiente: la pantalla «Catálogos y usuarios» todavía edita una lista local de demostración; las cuentas reales se crean con `crear_usuario`.
+
 ## Qué decisiones de diseño hay que conocer
 
 - **`doPost` debe devolver su resultado de forma síncrona, pero el agente usa `async/await`.** Todo el I/O de Apps Script ya es síncrono, así que el paquete compila `async/await` a generadores y reemplaza `Promise` por una versión síncrona con su propia cola (`agente/gas/promesa-sincrona.ts`). El código del agente no cambia. Consecuencia: **no se puede usar asincronía real** (`setTimeout`, `fetch`, `await` de algo que nunca termina); si ocurre, falla con un mensaje claro.
@@ -80,7 +110,7 @@ Para rotar `CRON_TOKEN`: cámbialo en las propiedades y en tu `.env` local. Para
 
 ## Riesgos conocidos (no resueltos hoy)
 
-1. **La sesión es simulada.** El campo `sesion: true` lo envía el navegador, así que cualquiera podría pedir las herramientas internas del chat (semáforo, perfil de aliado, posibles duplicados, bandeja del Vigía) desde fuera de la página. Antes de producción real: usuarios en una hoja, inicio de sesión que emita un token firmado (HMAC) y validación en el servidor. Hasta entonces **no cargues en la hoja datos que no sean públicos o sintéticos.**
+1. **La pantalla «Catálogos y usuarios» no está conectada al backend.** Las cuentas reales se crean con la operación `crear_usuario`; mientras tanto, esa pantalla edita una lista local de demostración. Y hasta tener una revisión de seguridad **no cargues en la hoja datos que no sean públicos o sintéticos.**
 2. **El límite de uso es blando** (identificador anónimo y contador no atómico): frena abusos accidentales y protege la cuota, no es seguridad.
 3. **Sheets no es una base de datos transaccional.** Sirve para decenas de miles de filas y poca escritura concurrente; más allá, migrar a una base real. Hoy **`chat_logs` crece con cada consulta** y nada lo limpia: bórrale filas viejas a mano de vez en cuando.
 4. **El acceso es «Cualquier persona».** Quien conozca la URL `/exec` puede llamarla; por eso las operaciones de administración exigen `CRON_TOKEN` y todo lo demás es de consulta pública.

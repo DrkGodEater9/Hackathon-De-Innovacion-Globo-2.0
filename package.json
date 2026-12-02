@@ -8,16 +8,19 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "tipos": "tsc -b && tsc -p agente/tsconfig.json",
+    "verificar": "npm run tipos && npm run test && npm run agente:probar && npm run gas:probar",
     "agente": "tsx agente/servidor-dev.ts",
     "agente:probar": "tsx agente/pruebas/probar.ts",
     "agente:tipos": "tsc -p agente/tsconfig.json",
-    "supabase:construir": "node agente/construir.mjs",
-    "supabase:cargar": "tsx scripts/cargar-supabase.ts",
     "vigia:reclasificar": "tsx scripts/vigia-reclasificar.ts",
     "gas:construir": "node gas/construir.mjs",
     "gas:probar": "node gas/pruebas/humo.mjs",
     "gas:subir": "node gas/subir.mjs",
-    "gas:cargar": "node scripts/gas-cargar.mjs"
+    "gas:cargar": "node scripts/gas-cargar.mjs",
+    "gas:usuarios": "tsx scripts/gas-usuarios.ts"
   },
   "dependencies": {
     "d3-geo": "3.1.1",
@@ -29,15 +32,20 @@
   },
   "devDependencies": {
     "@google/clasp": "^3.4.1",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.1.0",
     "@types/d3-geo": "3.1.0",
     "@types/node": "22.10.2",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@types/topojson-client": "3.1.5",
     "@vitejs/plugin-react": "4.3.4",
+    "dom-accessibility-api": "^0.5.16",
     "esbuild": "0.24.2",
+    "jsdom": "^25.0.1",
     "tsx": "4.19.2",
     "typescript": "5.6.3",
-    "vite": "6.0.3"
+    "vite": "6.0.3",
+    "vitest": "^2.1.8"
   }
 }

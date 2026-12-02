@@ -7,7 +7,8 @@ import { aliadoPorId, entidadPorId, nombrePais } from '../../data/catalogos';
 import { ROLES } from '../../data/types';
 import { actorPublico } from '../../lib/trazabilidad';
 import { aCop, cop, fecha, fechaHora, valorCopInteraccion } from '../../lib/format';
-import { accionesDisponibles, puedeEditar, useStore, type Accion } from '../../state/store';
+import { accionesDisponibles, puedeEditar, type Accion } from '../../lib/permisos';
+import { useStore } from '../../state/store';
 
 const TEXTO_ACCION: Record<Accion, { boton: string; titulo: string; pregunta: string; requiereComentario: boolean; cls: string; icon: 'send' | 'undo' | 'check' | 'checkCircle' }> = {
   ENVIAR: { boton: 'Enviar a revisión', titulo: 'Enviar a revisión', pregunta: 'La interacción pasará a revisión de la Consejería Distrital de Relaciones Internacionales.', requiereComentario: false, cls: 'btn-primary', icon: 'send' },
@@ -45,10 +46,11 @@ export default function InteraccionDetalle() {
   const acciones = accionesDisponibles(i, usuario);
   const total = valorCopInteraccion(i);
 
-  const confirmar = () => {
+  const confirmar = async () => {
     if (!accion) return;
     if (TEXTO_ACCION[accion].requiereComentario && comentario.trim().length < 5) { setErrorCom(true); return; }
-    transicion(i.id, accion, comentario.trim());
+    const r = await transicion(i.id, accion, comentario.trim());
+    if (!r.ok) { toast(r.mensaje, true); return; }
     toast({ ENVIAR: 'Interacción enviada a revisión.', DEVOLVER: 'Interacción devuelta al enlace.', VALIDAR: 'Interacción validada y enviada al administrador.', APROBAR: 'Interacción aprobada.' }[accion]);
     setAccion(null);
     setComentario('');
@@ -72,6 +74,13 @@ export default function InteraccionDetalle() {
           {puedeEditar(i, usuario) && <Link to={`/app/interacciones/${i.id}/editar`} className="btn btn-secondary"><Icon name="edit" size={18} /> Editar</Link>}
         </div>
       </div>
+
+      {i.flujo !== 'APROBADA' && (
+        <div className="notice notice-info" role="note" style={{ marginBottom: 16 }}>
+          <Icon name="hourglass" />
+          <span><strong>Registro en proceso:</strong> aún no ha sido aprobado por la Consejería. Se muestra por transparencia y puede cambiar antes de su aprobación.</span>
+        </div>
+      )}
 
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>

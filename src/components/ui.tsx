@@ -64,19 +64,21 @@ export function useTooltip() {
 }
 
 /* ---------- Barras horizontales (una serie, valores visibles) ---------- */
-export function BarList({ data, max: maxProp, onSelect, unit = 'interacciones', limit }: {
+export function BarList({ data, max: maxProp, onSelect, unit = 'interacciones', limit, completo = false }: {
   data: [string, number][];
   max?: number;
   onSelect?: (k: string) => void;
   unit?: string;
   limit?: number;
+  /** Muestra el nombre completo en varias líneas, en lugar de recortarlo con «…». */
+  completo?: boolean;
 }) {
   const rows = limit ? data.slice(0, limit) : data;
   const max = maxProp ?? Math.max(1, ...rows.map((d) => d[1]));
   const t = useTooltip();
   return (
     <>
-      <ul className="bars" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+      <ul className={completo ? 'bars bars-completo' : 'bars'} style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {rows.map(([k, v]) => {
           const inner = (
             <>

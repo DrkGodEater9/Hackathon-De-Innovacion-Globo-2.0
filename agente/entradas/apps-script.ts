@@ -13,7 +13,7 @@ import { crearClienteLLM } from '../llm.ts';
 import { crearLimitadorVentana } from '../limite.ts';
 import { atenderSolicitud, type DepsNucleo, type OperacionesAdmin, type Salida } from '../nucleo.ts';
 import { instalarPromesaSincrona, correrSincrono } from '../gas/promesa-sincrona.ts';
-import { contadoresCache, crearAlmacenSpreadsheet, crearBloqueo, hoyBogota, leerEnvGas, pausasCache, sha256Hex, traerVariosGas, transporteUrlFetch, ZONA, type Uso } from '../gas/plataforma.ts';
+import { contadoresCache, crearAlmacenSpreadsheet, crearBloqueo, hmacHex, hoyBogota, leerEnvGas, pausasCache, sha256Hex, traerVariosGas, transporteUrlFetch, ZONA, type Uso } from '../gas/plataforma.ts';
 import { filaANoticia, filaAOferta, ofertaAFila, type FilaNoticia, type FilaOferta } from '../repositorio/filas.ts';
 import { crearRepositorioHojas, ESQUEMAS, type AlmacenHojas, type Tabla } from '../repositorio/hojas.ts';
 import { cargarSemillas as cargarSemillasEnHojas } from '../semillas.ts';
@@ -49,6 +49,9 @@ function configurar() {
   for (const k of PARA_LLENAR) if (p.getProperty(k) == null) { p.setProperty(k, ''); creadas.push(k); }
   // La sal del «Me interesa» es un valor aleatorio interno: nadie tiene que conocerla.
   if (!p.getProperty('INTERES_SAL')) { p.setProperty('INTERES_SAL', Utilities.getUuid() + Utilities.getUuid()); creadas.push('INTERES_SAL (generada al azar)'); }
+  // Secreto con el que se firman los tokens de sesión y se esconden los documentos. Si se cambia, todas las sesiones se cierran
+  // y hay que volver a crear los usuarios (la llave de documento depende de él).
+  if (!p.getProperty('SESION_SECRETO')) { p.setProperty('SESION_SECRETO', Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()); creadas.push('SESION_SECRETO (generado al azar)'); }
 
   const vacio = (k: string) => !p.getProperty(k);
   const faltan: string[] = [];
@@ -119,7 +122,7 @@ function construir(inicio: number = Date.now()): Entorno {
   };
 
   const deps: DepsNucleo = {
-    repo, llm, config, env, admin, bloqueo, sha256: sha256Hex, hoyBogota,
+    repo, llm, config, env, admin, bloqueo, sha256: sha256Hex, hoyBogota, hmac: hmacHex, aleatorio: () => Utilities.getUuid(), ahora: Date.now,
     limitar: crearLimitadorVentana(contadoresCache()),
   };
   return { deps, almacen, uso };

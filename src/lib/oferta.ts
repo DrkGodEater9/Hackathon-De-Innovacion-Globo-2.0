@@ -95,7 +95,8 @@ export const TEMAS_RE: [string, RegExp][] = [
   ['Educación', /educa|universi|beca|scholar|maestr|doctor/i],
   ['Salud', /salud|health|cáncer|cancer/i],
   ['Migración', /migra|refug/i],
-  ['Gobierno y democracia', /gobierno|democra|gobernanza|governance|transparen|corrupc|pública|public/i],
+  // Sin «public» ni «pública» sueltos: capturaban «publicación», «inversión pública», «espacios públicos», etc.
+  ['Gobierno y democracia', /gobierno|democra|gobernanza|governance|transparen|corrupc|sector p[uú]blico|administraci[oó]n p[uú]blica|gesti[oó]n p[uú]blica|pol[ií]ticas? p[uú]blicas?|public (sector|administration|policy|policies|service)/i],
 ];
 const PUBLICO_RE: [string, RegExp][] = [
   ['Gobiernos locales y ciudades', /gobiernos? locales?|municip|ciudades|alcald|city|cities|local government/i],

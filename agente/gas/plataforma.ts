@@ -158,6 +158,13 @@ export function sha256Hex(texto: string): string {
     .join('');
 }
 
+/** HMAC-SHA256 en hexadecimal (firma de los tokens de sesión). */
+export function hmacHex(mensaje: string, secreto: string): string {
+  return Utilities.computeHmacSha256Signature(mensaje, secreto)
+    .map((b) => (b < 0 ? b + 256 : b).toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export const hoyBogota = () => Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd');
 
 // ---------- Google Sheets ----------

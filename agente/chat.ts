@@ -1,5 +1,5 @@
 // Punto de entrada del asistente: guardián → enrutador → agentes en paralelo → ensamblador.
-// No depende de Node ni de Deno: lo usan el servidor local (servidor-dev.ts) y la función de Supabase.
+// No depende de Node ni de Apps Script: lo usan el servidor local (servidor-dev.ts) y la aplicación web de Apps Script.
 
 import type { Interaccion } from '../src/data/types.ts';
 import type { ContextoPagina, MensajeHistorial, PeticionChat, RespuestaChat } from '../src/lib/chatTipos.ts';

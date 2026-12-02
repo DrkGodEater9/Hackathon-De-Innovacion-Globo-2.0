@@ -6,6 +6,7 @@ import { NoticiaCard } from '../../components/radar';
 import { Kpi } from '../../components/ui';
 import { entidadPorId, paisPorIso, SECTORES } from '../../data/catalogos';
 import { AMBITOS, HOY, NOTICIAS, PROYECTOS, SENALES, type Noticia, type Senal } from '../../data/radar';
+import { useRastrearBusqueda } from '../../lib/analitica/react';
 import { facetar, useFiltrosURL, type DefFaceta } from '../../lib/facetas';
 import { fecha, norm, num } from '../../lib/format';
 import { useStore } from '../../state/store';
@@ -31,6 +32,7 @@ export default function Actualidad() {
     () => facetar(NOTICIAS, DEFS, f.sel, (n) => !f.texto || norm(`${n.titular} ${n.resumen} ${n.lectura} ${n.aliados.join(' ')}`).includes(norm(f.texto))),
     [f.sel, f.texto],
   );
+  useRastrearBusqueda(f.texto, resultado.length);
   const hoy = NOTICIAS.filter((n) => n.fecha === HOY).length;
 
   // Bogotá como base: cada proyecto con sus noticias y sus interacciones en GLOBO

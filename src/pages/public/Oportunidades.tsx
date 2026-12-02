@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { ConFiltros, FiltrosActivos, PanelFiltros } from '../../components/Filtros';
 import { Icon } from '../../components/Icon';
@@ -6,18 +7,13 @@ import { paisPorIso } from '../../data/catalogos';
 import { facetar, useFiltrosURL, type DefFaceta } from '../../lib/facetas';
 import { fecha, norm, num } from '../../lib/format';
 import { ELEGIBILIDADES, NIVELES_EDUCATIVOS, OFERTAS, TEMAS_RE, TOTAL_HISTORICO, type Oferta } from '../../lib/oferta';
+import { CLAVES_GLOBO } from '../../lib/clavesGlobo';
 import { interesDeOferta } from '../../lib/vigia';
 import { MeInteresa } from '../../components/MeInteresa';
+import { useRastrearBusqueda } from '../../lib/analitica/react';
 import { useStore } from '../../state/store';
 
 const ESTADO_UI: Record<Oferta['estado'], string> = { Abierta: 'chip-ok', 'Por cerrar': 'chip-draft', Cerrada: 'chip-neutral' };
-const CLAVES_GLOBO: Record<string, string[]> = {
-  'Clima y ambiente': ['acción climática', 'calidad del aire', 'biodiversidad'], Movilidad: ['movilidad', 'buses eléctricos', 'transporte'],
-  'Cultura y creatividad': ['economía creativa', 'festival', 'cultural', 'rodaje'], Género: ['género', 'cuidado'],
-  'Innovación y tecnología': ['innovación', 'transformación digital', 'ciudad inteligente'], Turismo: ['turismo', 'destino'],
-  Educación: ['bilingüismo', 'académica', 'educación'], Salud: ['salud'], Migración: ['migrantes'], 'Gobierno y democracia': ['gobierno abierto', 'innovación pública', 'participación'],
-};
-
 const DEFS: DefFaceta<Oferta>[] = [
   { id: 'estado', label: 'Estado', get: (o) => o.estado, orden: ['Abierta', 'Por cerrar', 'Cerrada'], abierta: true },
   { id: 'cierre', label: 'Fecha de cierre', get: (o) => o.cierre, orden: ['En los próximos 7 días', 'En los próximos 30 días', 'En 1 a 3 meses', 'En más de 3 meses', 'Ya cerró'], abierta: true },
@@ -51,6 +47,7 @@ export default function Oportunidades() {
     if (ca !== cb) return ca ? 1 : -1;
     return ca ? b.f.localeCompare(a.f) : a.f.localeCompare(b.f);
   }), [resultado, orden]);
+  useRastrearBusqueda(f.texto, resultado.length);
   useEffect(() => setPage(0), [f.sel, f.texto, orden, size]);
 
   const enGlobo = useMemo(() => new Map(Object.entries(CLAVES_GLOBO).map(([t, ks]) => [t, interacciones.filter((i) => ks.some((k) => norm(i.nombre).includes(norm(k)))).length])), [interacciones]);
@@ -69,6 +66,7 @@ export default function Oportunidades() {
             Convocatorias, becas, subvenciones y premios del Boletín de Oferta Internacional para Bogotá, cruzados con los aliados y los temas
             en los que la ciudad ya tiene experiencia registrada en GLOBO.
           </p>
+          <p className="small mt-0">¿Quieres que te avisemos cuando se abra algo en tus temas? <Link to="/registro">Regístrate para recibir alertas</Link> (es opcional).</p>
         </div>
       </div>
 

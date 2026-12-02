@@ -13,6 +13,7 @@ import { facetar, useFiltrosURL } from '../../lib/facetas';
 import { FACETAS_DASHBOARD } from '../../lib/filtrosInteracciones';
 import { cop, countBy, norm, num } from '../../lib/format';
 import { paisesDe, porAliado, porAnio, porColaboracion, porNaturaleza, porODS, porPais, porSector, porTipoAccion, resumen } from '../../lib/stats';
+import { esAdmin, puedeVerBuzon } from '../../lib/permisos';
 import { useStore } from '../../state/store';
 
 /** Tarjetas por estado, como en GLOBO. Las devueltas vuelven a estar en diligenciamiento. */
@@ -26,7 +27,8 @@ const GRUPOS: { id: string; label: string; flujos: EstadoFlujo[] | null; icon: I
 
 /** Accesos a las funciones de la sesión: lo único que cambia respecto a la vista ciudadana. */
 function AccionesSesion() {
-  const { interacciones } = useStore();
+  const { interacciones, usuario } = useStore();
+  const admin = esAdmin(usuario);
   const contar = (f: EstadoFlujo) => interacciones.filter((i) => i.flujo === f).length;
   return (
     <section className="card card-pad" aria-labelledby="acciones-title" style={{ marginBottom: 20 }}>
@@ -34,12 +36,15 @@ function AccionesSesion() {
       <div className="row">
         <Link to="/app/interacciones/nueva" className="btn btn-primary"><Icon name="plus" size={18} /> Nueva interacción</Link>
         <Link to="/interacciones" className="btn btn-secondary"><Icon name="list" size={18} /> Ver interacciones</Link>
-        <Link to="/interacciones?flujo=REVISION_CDRI" className="btn btn-secondary"><Icon name="eye" size={18} /> Revisar ({num(contar('REVISION_CDRI'))})</Link>
-        <Link to="/interacciones?flujo=REVISION_ADMIN" className="btn btn-secondary"><Icon name="checkCircle" size={18} /> Aprobar ({num(contar('REVISION_ADMIN'))})</Link>
+        {admin && <Link to="/interacciones?flujo=REVISION_CDRI" className="btn btn-secondary"><Icon name="eye" size={18} /> Revisar ({num(contar('REVISION_CDRI'))})</Link>}
+        {admin && <Link to="/interacciones?flujo=REVISION_ADMIN" className="btn btn-secondary"><Icon name="checkCircle" size={18} /> Aprobar ({num(contar('REVISION_ADMIN'))})</Link>}
         <Link to="/app/reportes" className="btn btn-secondary"><Icon name="report" size={18} /> Reportes</Link>
-        <Link to="/app/vigia" className="btn btn-secondary"><Icon name="eye" size={18} /> Vigía: hallazgos para Bogotá</Link>
+        {admin && <Link to="/app/vigia" className="btn btn-secondary"><Icon name="eye" size={18} /> Vigía: hallazgos para Bogotá</Link>}
+        {admin && <Link to="/app/tendencias" className="btn btn-secondary"><Icon name="chart" size={18} /> Tendencias y patrones</Link>}
+        {admin && <Link to="/app/uso" className="btn btn-secondary"><Icon name="users" size={18} /> Uso de la plataforma</Link>}
+        {puedeVerBuzon(usuario) && <Link to="/app/buzon" className="btn btn-secondary"><Icon name="chat" size={18} /> Buzón de sugerencias</Link>}
         <Link to="/app/relacionamiento" className="btn btn-secondary"><Icon name="shield" size={18} /> ¿Con quién conversar?</Link>
-        <Link to="/app/administracion" className="btn btn-secondary"><Icon name="settings" size={18} /> Catálogos y usuarios</Link>
+        {admin && <Link to="/app/administracion" className="btn btn-secondary"><Icon name="settings" size={18} /> Catálogos y usuarios</Link>}
       </div>
     </section>
   );

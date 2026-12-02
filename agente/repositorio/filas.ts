@@ -1,5 +1,5 @@
-// Mapeo entre las filas de almacenamiento (Supabase o Google Sheets, mismos nombres de columna) y los objetos de la aplicación.
-// Es lógica pura, sin red: la comparten los repositorios de supabase.ts y hojas.ts.
+// Mapeo entre las filas de almacenamiento (Google Sheets) y los objetos de la aplicación.
+// Es lógica pura, sin red: la usa hojas.ts.
 
 import { programaPorCodigo } from '../../src/data/pdd.ts';
 import type { Noticia } from '../../src/data/radar.ts';

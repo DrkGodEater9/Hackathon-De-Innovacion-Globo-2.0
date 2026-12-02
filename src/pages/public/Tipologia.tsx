@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
 import { Icon } from '../../components/Icon';
 import { EQUIVALENCIAS, TIPOLOGIA } from '../../data/catalogos';
-import { countBy, num } from '../../lib/format';
+import { countBy, norm, num } from '../../lib/format';
 import { useStore } from '../../state/store';
+
+/** Un id HTML no puede tener espacios ni tildes: se arma desde el nombre («Cooperación Col-Col» → «cooperacion-col-col»). */
+const idSeguro = (nombre: string) => norm(nombre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export default function Tipologia() {
   const { interacciones } = useStore();
@@ -25,10 +28,10 @@ export default function Tipologia() {
 
       <div className="grid grid-2" style={{ marginBottom: 24 }}>
         {TIPOLOGIA.map((c) => (
-          <section key={c.nombre} className="card card-pad typo-card" style={{ borderTopColor: c.color }} aria-labelledby={`cat-${c.nombre}`}>
+          <section key={c.nombre} className="card card-pad typo-card" style={{ borderTopColor: c.color }} aria-labelledby={`cat-${idSeguro(c.nombre)}`}>
             <div className="card-head" style={{ marginBottom: 8 }}>
               <div>
-                <h2 id={`cat-${c.nombre}`} style={{ fontSize: '1.1rem' }}>{c.nombre}</h2>
+                <h2 id={`cat-${idSeguro(c.nombre)}`} style={{ fontSize: '1.1rem' }}>{c.nombre}</h2>
                 <p className="small muted mt-0">{c.descripcion}</p>
               </div>
               <span className="tag">{num(porCat.get(c.nombre) ?? 0)} registros</span>

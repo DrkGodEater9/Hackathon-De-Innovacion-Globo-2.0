@@ -14,7 +14,7 @@ export function filasSemillas(): Record<'ofertas' | 'noticias' | 'interacciones'
   return {
     ofertas: OFERTAS.filter((o) => o.origen !== 'vigia').map((o) => ({ ...ofertaAFila(o), origen: 'boletin' })),
     noticias: NOTICIAS.filter((n) => n.origen !== 'vigia').map((n) => ({ ...noticiaAFila(n), origen: n.simulada ? 'simulada' : 'radar' })),
-    interacciones: generarInteracciones().map((i) => ({ id: i.id, flujo: i.flujo, fecha_registro: i.fechaRegistro, entidad_id: i.entidadId, datos: i })),
+    interacciones: generarInteracciones().map((i) => ({ id: i.id, flujo: i.flujo, fecha_registro: i.fechaRegistro, entidad_id: i.entidadId, origen: 'semilla', datos: i })),
     // Solo «Noticias ONU» (la fuente que el equipo ya tenía activa) queda activa. El resto espera la verificación de la Consejería:
     // para activarlas, poner activa = TRUE y escribir quién la verificó en `verificada_por`.
     fuentes: FUENTES_VIGIA.map((f) => ({

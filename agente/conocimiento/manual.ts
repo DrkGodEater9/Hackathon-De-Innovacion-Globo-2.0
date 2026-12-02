@@ -11,7 +11,7 @@ export interface TemaManual {
 export const MANUAL: TemaManual[] = [
   {
     id: 'sesion', titulo: 'Iniciar sesión', claves: ['sesion', 'ingresar', 'login', 'contrasena', 'usuario', 'documento'],
-    texto: 'Se ingresa con tipo y número de documento y contraseña. Hay un solo tipo de sesión: quien ingresa puede crear, revisar, aprobar, sacar reportes y gestionar catálogos. En el prototipo no se validan las credenciales.',
+    texto: 'Se ingresa con tipo y número de documento y contraseña. Hay dos perfiles. El funcionario registra las interacciones de su entidad, las edita mientras estén en borrador o devueltas, las envía a revisión y saca reportes. El administrador, además, revisa (devuelve con observaciones o valida), aprueba y gestiona catálogos, usuarios y el Vigía. En el prototipo las dos cuentas son de demostración.',
     enlace: { label: 'Iniciar sesión', to: '/ingresar' },
   },
   {

@@ -15,7 +15,3 @@ gas/Code.js
 .clasp.json
 .clasprc.json
 
-# Paquete generado para las Edge Functions de Supabase (alternativa archivada, ver supabase/README.md)
-supabase/functions/_compartido/agente.bundle.js
-supabase/.temp
-supabase/.branches

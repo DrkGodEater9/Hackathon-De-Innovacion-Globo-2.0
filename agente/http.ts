@@ -1,4 +1,4 @@
-// Manejador HTTP con la API estándar Request/Response: sirve igual en Node (servidor-dev.ts) y en Deno (Supabase).
+// Manejador HTTP con la API estándar Request/Response: sirve igual en Node (servidor-dev.ts) y en otros entornos con la API estándar.
 //   POST /chat   (o /api/chat)  → respuesta del asistente
 //   GET  /salud  (o /api/salud) → proveedores configurados (sin llaves)
 

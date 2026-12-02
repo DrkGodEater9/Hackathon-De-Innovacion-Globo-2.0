@@ -3,11 +3,12 @@
 // de un aliado y los posibles duplicados.
 
 import {
-  aliadoPorId, entidadPorId, ESTADOS, FLUJO, nombrePais, SECTORES, TIPOLOGIA, TIPOS_ACCION, TIPOS_COLABORACION, type EstadoFlujo,
+  aliadoPorId, entidadPorId, ESTADOS, FLUJO, nombrePais, paisPorIso, SECTORES, TIPOLOGIA, TIPOS_ACCION, TIPOS_COLABORACION, type EstadoFlujo,
 } from '../../src/data/catalogos.ts';
 import type { EventoHistorial, Interaccion } from '../../src/data/types.ts';
 import type { Tarjeta } from '../../src/lib/chatTipos.ts';
 import { F } from '../../src/lib/filtrosInteracciones.ts';
+import { REGIONES, REGION_MULTILATERAL, resolverRegiones } from '../../src/lib/regiones.ts';
 import { countBy, norm } from '../../src/lib/format.ts';
 import { NIVELES, evaluarAliado } from '../../src/lib/relacionamiento.ts';
 import { paisesDe } from '../../src/lib/stats.ts';
@@ -23,6 +24,7 @@ import { listaDe, objeto, type CtxHerramienta, type Herramienta } from './tipos.
 
 export const PARAMETROS_FILTRO = {
   pais: listaDe('Países del aliado, por nombre. Usa "multilateral" para organismos sin país.'),
+  region: listaDe('Región del aliado (Asia → "Asia y Pacífico"; Latinoamérica → "América Latina y el Caribe"; Europa; América del Norte; Medio Oriente y África; Multilateral).', [...REGIONES]),
   sector: listaDe('Sector distrital.', SECTORES),
   anio: listaDe('Años de registro (AAAA).'),
   aliado: listaDe('Aliados por nombre o sigla (BID, JICA, C40…).'),
@@ -43,6 +45,8 @@ export function seleccionDesde(a: Record<string, unknown>) {
   const paises = resolverPaises(a.pais);
   poner('pais', paises, (v) => (v === 'MULTI' ? 'Organismos multilaterales' : nombrePais(v)));
   lista(a.pais).filter((p) => !resolverPaises([p]).length).forEach((p) => noReconocidos.push(`país "${p}"`));
+  poner('region', resolverRegiones(a.region), (v) => `Región ${v}`);
+  lista(a.region).filter((r) => !resolverRegiones([r]).length).forEach((r) => noReconocidos.push(`región "${r}"`));
   poner('sector', resolverSectores(a.sector), (v) => `Sector ${v}`);
   poner('anio', lista(a.anio).filter((x) => /^20\d\d$/.test(x)), (v) => `Año ${v}`);
   const aliados = resolverAliados(a.aliado);
@@ -96,6 +100,10 @@ export const cifrasInteracciones: Herramienta = {
   async ejecutar(a, ctx) {
     const { sel, etiquetas, noReconocidos, texto: q } = seleccionDesde(a);
     const r = filtrar(await ctx.repo.interacciones(), sel, q);
+    // Con una región pedida, aliados y países cuentan solo a los de esa región (si no, saldrían aliados de otras regiones).
+    const regionDe = (aliadoId: string) => { const p = aliadoPorId.get(aliadoId)?.pais; return p ? paisPorIso.get(p)?.region ?? '—' : REGION_MULTILATERAL; };
+    const aliadosDe = (i: Interaccion) => (sel.region ? i.aliados.filter((x) => sel.region.includes(regionDe(x.aliadoId))) : i.aliados);
+    const paisesDeRegion = (i: Interaccion) => (sel.region ? [...new Set(aliadosDe(i).map((x) => aliadoPorId.get(x.aliadoId)?.pais ?? 'MULTI'))] : paisesDe(i));
     const enlaces = [{ label: 'Ver en el resumen', to: `/${consulta(sel)}` }];
     enlaces.push({ label: 'Ver el listado', to: `/interacciones${consulta(sel)}` });
     const pais = sel.pais?.find((p) => p !== 'MULTI');
@@ -108,9 +116,9 @@ export const cifrasInteracciones: Herramienta = {
         vigentes: r.filter((i) => i.estado === 'Vigente').length,
         por_estado_de_flujo: Object.fromEntries(countBy(r, (i) => FLUJO[i.flujo])),
         por_anio: Object.fromEntries(countBy(r, (i) => i.fechaRegistro.slice(0, 4)).sort((x, y) => x[0].localeCompare(y[0]))),
-        aliados_principales: top(countBy(r, (i) => i.aliados.map((x) => nombreAliado(x.aliadoId)))),
+        aliados_principales: top(countBy(r, (i) => aliadosDe(i).map((x) => nombreAliado(x.aliadoId)))),
         tipos_principales: top(countBy(r, (i) => i.tipoColaboracion)),
-        paises_principales: top(countBy(r, (i) => paisesDe(i).map((p) => nombrePais(p)))),
+        paises_principales: top(countBy(r, (i) => paisesDeRegion(i).map((p) => nombrePais(p)))),
         entidades_principales: top(countBy(r, (i) => entidadPorId.get(i.entidadId)?.nombre ?? '—')),
         fuente: 'GLOBO (datos sintéticos del prototipo)',
       },

@@ -115,7 +115,7 @@ export interface PeticionChat {
   pregunta: string;
   historial: MensajeHistorial[];
   contexto: ContextoPagina;
-  /** Demo: la sesión del prototipo no valida credenciales. En producción el backend verifica el token. */
+  /** Demo: la sesión del prototipo viene de dos cuentas de demostración que se validan en el navegador. En producción el backend verifica el token. */
   sesion: boolean;
 }
 

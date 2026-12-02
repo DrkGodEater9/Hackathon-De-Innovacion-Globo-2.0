@@ -2,7 +2,7 @@
 
 > **Actualización de infraestructura:** el frontend se publica en **Vercel** y el backend corre en **Google Apps Script + Google Sheets** en lugar de Supabase (ver [../gas/README.md](../gas/README.md)). Donde este plan dice Supabase, Edge Function, Postgres o `pg_cron`, léase aplicación web de Apps Script, hoja de cálculo y activadores de tiempo. La arquitectura de agentes, las herramientas y las reglas no cambian.
 
-Documento de trabajo del equipo. Estado: **base implementada con modelos gratuitos** (`agente/`, `supabase/`). Supabase está preparado pero sin proyecto creado. Cómo correrlo: [agente/README.md](../agente/README.md) y [supabase/README.md](../supabase/README.md).
+Documento de trabajo del equipo. Estado: **base implementada con modelos gratuitos** (`agente/`, `gas/`). Cómo correrlo: [agente/README.md](../agente/README.md) y [gas/README.md](../gas/README.md).
 
 ## 0. En una página
 
@@ -14,7 +14,7 @@ Documento de trabajo del equipo. Estado: **base implementada con modelos gratuit
 2. **Los permisos los aplica el backend, no el prompt.** Si la persona no ha iniciado sesión, las herramientas internas (semáforo, perfil de aliado, duplicados, analista) ni siquiera se le ofrecen al modelo. La consulta de interacciones es pública, igual que la página, y sin sesión el historial muestra rol y entidad en lugar de nombres.
 3. **El bot asiste, no decide.** Puede preparar un borrador o una observación, pero aprobar, devolver o enviar lo confirma siempre una persona con un botón. Los análisis de riesgo son apoyo a la decisión de la Consejería.
 
-**Cómo llegamos a la demo sin costo de infraestructura.** El frontend sigue en GitHub Pages. El backend queda en el plan gratuito de Supabase (Postgres + Edge Functions + cron). El asistente por reglas que ya existe (`src/lib/asistente.ts`) se mantiene como respaldo cuando no hay API o se acaba el presupuesto. El único costo variable es el modelo de lenguaje (sección 6).
+**Cómo llegamos a la demo sin costo de infraestructura.** El frontend va en Vercel. El backend queda en Google Apps Script + Sheets (gratis, con activadores de tiempo). El asistente por reglas que ya existe (`src/lib/asistente.ts`) se mantiene como respaldo cuando no hay API o se acaba el presupuesto. El único costo variable es el modelo de lenguaje (sección 6).
 
 ---
 
@@ -148,7 +148,7 @@ Reglas de salida del analista:
    Asistente.tsx ── envía: mensaje + historial + contexto de página
         │            { ruta, entidad: {tipo:"interaccion", id}, filtros, sesión }
         ▼
-   Edge Function /chat  (Supabase)  ── llave de la API solo aquí
+   Aplicación web /chat  (Apps Script)  ── llave de la API solo aquí
         │
         ├─ 1. Guardián (sin LLM o con LLM barato)
         │     límites de uso, tamaño, inyección, temas prohibidos → rechazo directo
@@ -166,7 +166,7 @@ Reglas de salida del analista:
         │
         └─ 5. Respuesta en streaming + registro de métricas
         │
-   Postgres (Supabase): ofertas, noticias, interacciones, catálogos, índices, logs
+   Hojas de cálculo (GLOBO_DB): ofertas, noticias, interacciones, catálogos, índices, logs
         ▲
    pg_cron diario → ingesta de noticias y actualización de ofertas
 ```
@@ -279,7 +279,7 @@ Hoy viven en el navegador. Para la demo se cargan las semillas en Postgres con e
 | Capa | Demo (costo ~0) | Escala |
 |---|---|---|
 | Frontend | GitHub Pages (ya existe) | Igual, o el hosting oficial del Distrito |
-| Backend | Supabase plan gratuito: Edge Functions, Postgres, pg_cron | Supabase de pago o infraestructura del Distrito, junto a la API de GLOBO |
+| Backend | Apps Script + Google Sheets (gratis) | Base de datos propia o infraestructura del Distrito, junto a la API de GLOBO |
 | Búsqueda | Filtros SQL sobre campos enriquecidos | + `pgvector` para búsqueda semántica en descripciones y noticias |
 | Modelo | Gratuitos: Groq, Gemini, OpenRouter (`:free`) u Ollama local, con salto automático entre ellos | Un proveedor de pago (p. ej. la API de Claude), con caché de prompts y presupuesto por ruta |
 | Sesión | Token de demo | Login real de GLOBO (JWT) validado en el backend |
@@ -303,8 +303,8 @@ Alternativa al ciclo propio: **Managed Agents** de Anthropic, donde Anthropic al
 **Estructura de código propuesta:**
 
 ```
-supabase/
-  functions/chat/
+agente/ (empaquetado como aplicación web de Apps Script)
+  chat/
     index.ts            entrada HTTP, streaming, límites
     guardian.ts         reglas previas al modelo
     orquestador.ts      clasificación de intención (salida estructurada)
@@ -369,7 +369,7 @@ Orden sugerido. Cada fase deja algo que se puede mostrar.
 **Listo cuando:** "becas de maestría" filtra por el campo `nivel` y la UI muestra tarjetas con enlace oficial.
 
 ### Fase 1 · Backend y primeros dos agentes (tamaño L)
-- Proyecto Supabase: tablas, carga de datos y secreto de la API.
+- Hoja GLOBO_DB: pestañas, carga de datos y llaves de la API en las propiedades del script.
 - Edge Function `/chat`: guardián, orquestador, agentes **Oportunidades** y **Actualidad**, ensamblador y streaming.
 - Respaldo automático a `responder()`; límites de uso; `chat_logs`.
 
@@ -400,7 +400,7 @@ Orden sugerido. Cada fase deja algo que se puede mostrar.
 ## 10. Decisiones pendientes del equipo
 
 1. ~~Modelo y presupuesto de la demo~~ → **decidido: modelos gratuitos** con salto automático entre proveedores.
-2. **Backend:** Supabase (preparado en `supabase/`). Falta confirmar si el equipo ya tiene un proyecto.
+2. **Backend:** Apps Script + Sheets (ver `gas/`). Falta desplegarlo.
 3. **Noticias en la demo:** seguir con las simuladas enriquecidas, o conectar ya 3–5 fuentes oficiales reales.
 4. **Lista de fuentes y dominios oficiales** permitidos.
 5. **Acciones que puede preparar el bot** en la demo (¿solo borradores, o también devolver y enviar con confirmación?).

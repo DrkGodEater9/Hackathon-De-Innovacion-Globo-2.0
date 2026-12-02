@@ -6,7 +6,7 @@
 //   · El bloqueo del script no es reentrante: pedirlo dos veces seguidas sin soltarlo falla.
 //   · UrlFetchApp es síncrono. No hay fetch, URL, setTimeout ni Intl (el paquete se carga sin ellos).
 
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 const firmados = (buf) => [...buf].map((b) => (b > 127 ? b - 256 : b));
@@ -116,6 +116,7 @@ export function crearServicios() {
       DigestAlgorithm: { SHA_256: 'SHA_256' },
       Charset: { UTF_8: 'UTF_8' },
       computeDigest: (_, v) => firmados(createHash('sha256').update(v, 'utf8').digest()),
+      computeHmacSha256Signature: (v, k) => firmados(createHmac('sha256', k).update(v, 'utf8').digest()),
       getUuid: () => randomUUID(),
       formatDate(d, tz, f) {
         if (tz !== 'America/Bogota') throw new Error(`Zona no simulada: ${tz}`);

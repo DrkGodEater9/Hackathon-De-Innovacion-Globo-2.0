@@ -70,6 +70,7 @@ declare const ContentService: { createTextOutput(texto: string): GasTextOutput; 
 declare const Utilities: {
   sleep(ms: number): void;
   computeDigest(algoritmo: unknown, valor: string, charset?: unknown): number[];
+  computeHmacSha256Signature(valor: string, llave: string): number[];
   DigestAlgorithm: { SHA_256: unknown };
   Charset: { UTF_8: unknown };
   formatDate(fecha: Date, zona: string, formato: string): string;

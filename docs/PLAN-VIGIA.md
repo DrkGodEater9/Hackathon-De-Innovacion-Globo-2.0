@@ -1,6 +1,6 @@
 # Plan de implementación · Vigía internacional de GLOBO
 
-Documento de trabajo del equipo. Estado: **fase A implementada (demo local); la fase B se implementó sobre Google Apps Script + Sheets (ver [../gas/README.md](../gas/README.md)) y está probada en simulación, sin desplegar**. Supabase quedó archivado. Complementa [PLAN-CHATBOT.md](PLAN-CHATBOT.md).
+Documento de trabajo del equipo. Estado: **fase A implementada (demo local); la fase B se implementó sobre Google Apps Script + Sheets (ver [../gas/README.md](../gas/README.md)) y está probada en simulación, sin desplegar**. Supabase se retiró del repositorio. Complementa [PLAN-CHATBOT.md](PLAN-CHATBOT.md).
 
 ## Estado de la implementación
 
@@ -17,7 +17,7 @@ Documento de trabajo del equipo. Estado: **fase A implementada (demo local); la 
 | §7 Empalme con noticias y ofertas | `src/data/radar.ts`, `src/lib/oferta.ts` (publican los hallazgos), `npm run vigia:reclasificar` | Hecho |
 | §7 Hallazgos simulados | `src/data/vigia.ts` (`HALLAZGOS_SIMULADOS`, `INTERESES_SIMULADOS`) | 15 de ejemplo (uno se descarta por dominio a propósito) |
 | §8 Chat: `buscar_hallazgos`, `registrar_interes`, `bandeja_vigia` | `agente/herramientas/vigia.ts` | Hecho; `registrar_interes` solo muestra el botón para que la persona confirme |
-| Fase B: migración, Edge Functions `vigia` e `interes`, cron 6:00 y 13:00 | `supabase/migrations/20261202000000_vigia.sql`, `agente/entradas/supabase.ts`, `supabase/functions/vigia`, `supabase/functions/interes` | Escrito y compilado, **no desplegado** (no hay proyecto Supabase) |
+| Fase B: corrida del Vigía (6:00 y 13:00) y acción `interes` | `agente/entradas/apps-script.ts`, `agente/vigia/`, `agente/repositorio/hojas.ts` | Probado en simulación (`npm run gas:probar`), **sin desplegar** |
 | Fase C: conectores API/sitemap/HTML, búsqueda restringida, alertas | — | Pendiente. El recolector solo lee RSS/Atom |
 | §11 Pruebas de aceptación | `agente/pruebas/probar.ts`, sección 6b | 17 pruebas nuevas; `npm run agente:probar` → 58/58 |
 
@@ -78,7 +78,7 @@ Vistas: priorizado por IA, priorizado por la ciudadanía, nuevos aliados potenci
 
 ## 7. Empalme con los datos actuales
 
-> **Actualización (Apps Script):** donde este apartado dice «tabla» o SQL, en producción es una **pestaña de la hoja `GLOBO_DB`** con el mismo nombre y las mismas columnas (`agente/repositorio/hojas.ts` define los esquemas; los arreglos y objetos se guardan como JSON en la celda). La corrida es `vigiaCorrida()` (activadores ~6:00 y ~13:00); `interes` es la acción `interes` de la aplicación web, con un voto por persona y día (huella = SHA-256 de identificador anónimo + día + sal). Las migraciones SQL de `supabase/` quedan como referencia del esquema. La pestaña `vigia_corridas` suma `llamadas_http`, `duracion_s` y `cortada` para vigilar la cuota de Apps Script.
+> **Actualización (Apps Script):** donde este apartado dice «tabla» o SQL, en producción es una **pestaña de la hoja `GLOBO_DB`** con el mismo nombre y las mismas columnas (`agente/repositorio/hojas.ts` define los esquemas; los arreglos y objetos se guardan como JSON en la celda). La corrida es `vigiaCorrida()` (activadores ~6:00 y ~13:00); `interes` es la acción `interes` de la aplicación web, con un voto por persona y día (huella = SHA-256 de identificador anónimo + día + sal). La pestaña `vigia_corridas` suma `llamadas_http`, `duracion_s` y `cortada` para vigilar la cuota de Apps Script.
 
 Se agregan columnas a `noticias` y `ofertas` (origen, programa, metas, organización, es_aliado, relevancia, justificación, evidencia, estado_revision) y las tablas `vigia_corridas` y `hallazgos_historial`. El boletín y las noticias existentes se reclasifican con `npm run vigia:reclasificar`. En modo local, `src/data/vigia.ts` trae hallazgos simulados con la misma forma y el interés se guarda en `localStorage`.
 
@@ -93,7 +93,7 @@ Lista blanca verificada y enlaces dentro de los dominios; texto de las fuentes c
 ## 10. Fases
 
 - **A · Demo del hackathon**: `pdd.ts`, metas del programa 22, clasificador ampliado con pruebas, hallazgos simulados, botón «Me interesa» local y bandeja con «Convertir en interacción».
-- **B · Supabase**: migraciones, Edge Functions `vigia` e `interes`, cron 6:00 y 13:00, 10 fuentes verificadas, reclasificación, pestaña «Fuentes del Vigía».
+- **B · Apps Script**: corrida `vigia` y acción `interes`, activadores 6:00 y 13:00, 10 fuentes verificadas, reclasificación, pestaña «Fuentes del Vigía».
 - **C · Escala**: 30–50 fuentes, conectores de API (Funding & Tenders, ReliefWeb, Banco Mundial), búsqueda restringida a dominios, Anexo 4 completo, alertas por correo y métricas de precisión.
 
 ## 11. Pruebas de aceptación

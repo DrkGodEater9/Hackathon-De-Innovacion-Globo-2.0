@@ -1,0 +1,37 @@
+# Integración continua: se ejecuta en cada pull request y en cada push a main.
+# Todo corre sin internet y sin llaves (las pruebas del agente usan un modelo simulado).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos (frontend y agente)
+        run: npm run tipos
+      - name: Pruebas unitarias (Vitest)
+        run: npm test
+      - name: Pruebas del agente (guardián, enrutador, herramientas, Vigía)
+        run: npm run agente:probar
+      - name: Pruebas del backend de Apps Script (con servicios de Google simulados)
+        run: npm run gas:probar
+      - name: Compilar el frontend
+        run: npm run build

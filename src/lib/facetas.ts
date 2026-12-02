@@ -2,6 +2,7 @@
 // al marcar cada opción, teniendo en cuenta los demás filtros activos.
 
 import { useCallback, useMemo } from 'react';
+import { filtro as registrarFiltro } from './analitica/rastreador';
 import { useSearchParams } from 'react-router-dom';
 
 export interface DefFaceta<T> {
@@ -84,11 +85,11 @@ export function useFiltrosURL(ids: string[], textoId = 'q') {
     setSp((prev) => { const n = new URLSearchParams(prev); fn(n); return n; }, { replace: true });
   }, [setSp]);
 
-  const alternar = useCallback((id: string, valor: string) => actualizar((n) => {
+  const alternar = useCallback((id: string, valor: string) => { registrarFiltro(id); actualizar((n) => {
     const vals = n.getAll(id);
     n.delete(id);
     (vals.includes(valor) ? vals.filter((v) => v !== valor) : [...vals, valor]).forEach((v) => n.append(id, v));
-  }), [actualizar]);
+  }); }, [actualizar]);
   const quitarFaceta = useCallback((id: string) => actualizar((n) => n.delete(id)), [actualizar]);
   /** Reemplaza los valores de una faceta (en una sola actualización de la URL). */
   const fijar = useCallback((id: string, valores: string[]) => actualizar((n) => { n.delete(id); valores.forEach((v) => n.append(id, v)); }), [actualizar]);

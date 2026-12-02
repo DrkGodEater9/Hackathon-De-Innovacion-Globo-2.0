@@ -1,4 +1,4 @@
-// Estado del Vigía en modo local (sin Supabase): intereses ciudadanos y decisiones de la bandeja.
+// Estado del Vigía en modo local (sin backend): intereses ciudadanos y decisiones de la bandeja.
 // Se guarda en el navegador igual que los cambios de interacciones. En producción:
 //   - intereses → acción `interes` de la aplicación web de Apps Script (pestaña `intereses` de la hoja; los comentarios solo los leen funcionarios)
 //   - revisión   → columnas estado_revision de noticias/ofertas + pestaña hallazgos_historial

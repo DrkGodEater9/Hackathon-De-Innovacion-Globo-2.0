@@ -20,6 +20,13 @@ export interface RespuestaApi {
 
 const LS_ANONIMO = 'globo2.navegador';
 
+// Token de sesión emitido por el backend: se adjunta solo a cada petición. Lo fija el almacén al iniciar o cerrar sesión.
+let tokenSesion: string | null = null;
+let alExpirar: (() => void) | null = null;
+export const fijarTokenSesion = (t: string | null) => { tokenSesion = t; };
+/** El almacén registra qué hacer cuando el backend dice que la sesión venció o el token no sirve (cerrar la sesión). */
+export const alExpirarSesion = (f: (() => void) | null) => { alExpirar = f; };
+
 /**
  * Identificador anónimo del navegador: un texto al azar guardado en localStorage. No identifica a nadie. Sirve para el límite
  * blando de uso y para la huella diaria de «Me interesa» (el servidor guarda un hash con una sal secreta, no este valor).
@@ -49,10 +56,11 @@ export async function llamarApi(cuerpo: Record<string, unknown>, tiempoMs = 45_0
     const r = await fetch(URL_API, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ ...cuerpo, anonimo: idAnonimo() }),
+      body: JSON.stringify({ ...cuerpo, anonimo: idAnonimo(), ...(tokenSesion && cuerpo.token === undefined ? { token: tokenSesion } : {}) }),
       signal: ctrl.signal,
     });
     const datos = ((await r.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+    if (tokenSesion && (datos.error === 'sesion_expirada' || datos.error === 'token_invalido')) alExpirar?.();
     return { estado: typeof datos.estado === 'number' ? datos.estado : r.status, datos };
   } finally {
     clearTimeout(reloj);

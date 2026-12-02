@@ -12,6 +12,7 @@ import { facetar, type Seleccion } from './facetas';
 import { FACETAS_LISTADO } from './filtrosInteracciones';
 import { countBy, norm, num } from './format';
 import { OFERTAS, TEMAS_RE } from './oferta';
+import { regionesEnTexto } from './regiones';
 import { evaluarTodos, NIVELES } from './relacionamiento';
 
 export interface Enlace { label: string; to: string }
@@ -19,6 +20,10 @@ export interface Respuesta {
   texto: string[];
   datos?: [string, string][];
   filtros?: string[];
+  /** false si el asistente no entendió la pregunta (se usa para medir cuántas preguntas quedan sin respuesta útil). */
+  entendio?: boolean;
+  /** Partes de la pregunta que no se pudieron traducir a un filtro (se avisan, no se ignoran en silencio). */
+  noAplicado?: string[];
   enlaces?: Enlace[];
   sugerencias?: string[];
   fuente?: string;
@@ -32,7 +37,7 @@ export interface Respuesta {
 export const PERFILES = ['Soy ciudadano o ciudadana', 'Represento una universidad', 'Represento una empresa', 'Trabajo en una entidad del Distrito', 'Represento otra ciudad u organismo'];
 
 const ALIAS_PAIS: [string, string][] = [
-  ['eeuu', '840'], ['ee uu', '840'], ['usa', '840'], ['norteamerica', '840'], ['corea', '410'], ['inglaterra', '826'], ['uk', '826'],
+  ['eeuu', '840'], ['ee uu', '840'], ['usa', '840'], ['corea', '410'], ['inglaterra', '826'], ['uk', '826'],
   ['holanda', '528'], ['emiratos', '784'], ['dubai', '784'], ['republica checa', '203'],
 ];
 const ALIAS_SECTOR: [RegExp, string][] = [
@@ -72,43 +77,71 @@ interface Entidades {
   sectores: string[];
   aliados: string[];
   temas: string[];
+  /** Frases de la pregunta que no se pudieron traducir a un filtro. */
+  noAplicado: string[];
 }
+
+// Palabras que no son filtros: conectores, verbos de pedir y palabras generales del tema («interacciones», «alianzas»…).
+const PARADAS = new Set(('de del la las el los un una unos unas y o e u a al con sin por para en entre sobre desde hasta hacia que cual cuales cuanto cuantos cuantas cuanta como donde quien quienes hay hace hacen hizo tiene tienen son es ser fue fueron esta estan estoy quiero quisiera puedo puedes dame dime muestrame mostrar muestra ver saber busca buscar lista listar listado me mi mis su sus se lo le les muy mas menos todo todos toda todas otro otra otros otras algun alguna algunos algunas ya si no hoy tambien solo solamente cada').split(' '));
+const GENERICAS = new Set(('interaccion interacciones alianza alianzas cooperacion cooperaciones proyecto proyectos aliado aliados pais paises entidad entidades sector sectores bogota globo resultado resultados informacion datos resumen total cifras numero panorama actividad iniciativas relacion relaciones convenio convenios acuerdo acuerdos tipo tipos categoria categorias anio anios ano anos region regiones registro registros').split(' '));
 
 function detectar(q: string, original: string): Entidades {
   const sel: Seleccion = {};
   const etiquetas: string[] = [];
-  const add = (id: string, v: string, label: string) => { (sel[id] ??= []).includes(v) || (sel[id].push(v), etiquetas.push(label)); };
+  // Palabras (o comienzos de palabra, como «universidad» en «universidades») que ya se tradujeron a un filtro.
+  const consumidas = new Set<string>();
+  const consumir = (t: string) => norm(t).split(/[^a-z0-9]+/).filter(Boolean).forEach((x) => consumidas.add(x));
+  const estaConsumida = (n: string) => consumidas.has(n) || [...consumidas].some((c) => c.length >= 4 && n.startsWith(c));
+  const add = (id: string, v: string, label: string, fuente?: string) => { consumir(label); if (fuente) consumir(fuente); (sel[id] ??= []).includes(v) || (sel[id].push(v), etiquetas.push(label)); };
+  const coincide = (re: RegExp) => q.match(re)?.[0];
 
   for (const p of PAISES) if (new RegExp(`\\b${norm(p.nombre)}\\b`).test(q)) add('pais', p.iso, p.nombre);
-  for (const [a, iso] of ALIAS_PAIS) if (new RegExp(`\\b${a}\\b`).test(q)) add('pais', iso, paisPorIso.get(iso)!.nombre);
+  for (const [a, iso] of ALIAS_PAIS) if (new RegExp(`\\b${a}\\b`).test(q)) add('pais', iso, paisPorIso.get(iso)!.nombre, a);
   if (/multilateral(es)?\b/.test(q) && !/red|organismo multilateral/.test(q)) add('pais', 'MULTI', 'Organismos multilaterales');
 
   for (const s of SECTORES) if (s !== 'Gobierno' && q.includes(norm(s))) add('sector', s, `Sector ${s}`);
-  if (!sel.sector) for (const [re, s] of ALIAS_SECTOR) if (re.test(q)) { add('sector', s, `Sector ${s}`); break; }
+  if (!sel.sector) for (const [re, s] of ALIAS_SECTOR) if (re.test(q)) { add('sector', s, `Sector ${s}`, coincide(re)); break; }
 
   for (const c of TIPOLOGIA) if (q.includes(norm(c.nombre))) add('cat', c.nombre, c.nombre);
-  if (!sel.cat) for (const [re, c] of ALIAS_CAT) if (re.test(q)) { add('cat', c, c); break; }
-  for (const [re, t] of ALIAS_TIPO) if (re.test(q)) add('tipo', t, t);
+  if (!sel.cat) for (const [re, c] of ALIAS_CAT) if (re.test(q)) { add('cat', c, c, coincide(re)); break; }
+  for (const [re, t] of ALIAS_TIPO) if (re.test(q)) add('tipo', t, t, coincide(re));
   if (sel.tipo && sel.cat) { delete sel.cat; etiquetas.splice(0, etiquetas.length, ...etiquetas.filter((e) => !TIPOLOGIA.some((c) => c.nombre === e))); }
 
-  for (const m of q.matchAll(/\b(202[2-6])\b/g)) add('anio', m[1], `Año ${m[1]}`);
+  for (const m of q.matchAll(/\b(202[2-6])\b/g)) add('anio', m[1], `Año ${m[1]}`, m[1]);
   for (const a of ALIADOS) {
     const k = claveAliado(a.nombre);
     const re = k.length <= 7 && k === k.toUpperCase() ? new RegExp(`\\b${k.replace(/[-]/g, '\\-')}\\b`) : null;
     if (re ? re.test(original) : q.includes(norm(k))) add('aliado', a.id, a.nombre);
   }
   for (const e of ENTIDADES) if (new RegExp(`\\b${e.sigla}\\b`).test(original) || q.includes(norm(e.nombre))) add('entidad', e.id, e.nombre);
-  for (const [re, n] of ALIAS_NAT) if (re.test(q) && NATURALEZAS.includes(n as never)) { add('nat', n, `Aliados: ${n}`); break; }
+  for (const [re, n] of ALIAS_NAT) if (re.test(q) && NATURALEZAS.includes(n as never)) { add('nat', n, `Aliados: ${n}`, coincide(re)); break; }
 
-  if (/aprobad/.test(q)) add('flujo', 'APROBADA', FLUJO.APROBADA);
-  if (/en revision|pendientes? de revis/.test(q)) { add('flujo', 'REVISION_CDRI', FLUJO.REVISION_CDRI); add('flujo', 'REVISION_ADMIN', FLUJO.REVISION_ADMIN); }
-  if (/diligenciamiento|borrador/.test(q)) add('flujo', 'BORRADOR', FLUJO.BORRADOR);
-  if (/devuelt/.test(q)) add('flujo', 'DEVUELTA', FLUJO.DEVUELTA);
-  if (/vigente/.test(q)) add('estado', 'Vigente', 'Vigentes');
-  if (/terminad|finalizad/.test(q)) add('estado', 'Terminado', 'Terminadas');
+  // Región del aliado («Asia», «Latinoamérica», «europeos»…). Si la palabra es parte del nombre de un aliado ya reconocido
+  // (p. ej. «Banco de Desarrollo de América Latina»), no se agrega como región.
+  const nombresAliados = (sel.aliado ?? []).map((id) => norm(aliadoPorId.get(id)?.nombre ?? ''));
+  for (const r of regionesEnTexto(q)) if (!nombresAliados.some((n) => n.includes(r.texto))) add('region', r.region, `Región: ${r.region}`, r.texto);
+
+  if (/aprobad/.test(q)) add('flujo', 'APROBADA', FLUJO.APROBADA, 'aprobadas aprobada aprobados aprobado');
+  if (/en revision|pendientes? de revis/.test(q)) { consumir('en revision pendientes pendiente revisar'); add('flujo', 'REVISION_CDRI', FLUJO.REVISION_CDRI); add('flujo', 'REVISION_ADMIN', FLUJO.REVISION_ADMIN); }
+  if (/diligenciamiento|borrador/.test(q)) add('flujo', 'BORRADOR', FLUJO.BORRADOR, 'diligenciamiento borrador borradores');
+  if (/devuelt/.test(q)) add('flujo', 'DEVUELTA', FLUJO.DEVUELTA, 'devuelta devueltas devuelto devueltos');
+  if (/vigente/.test(q)) add('estado', 'Vigente', 'Vigentes', 'vigente vigentes');
+  if (/terminad|finalizad/.test(q)) add('estado', 'Terminado', 'Terminadas', 'terminada terminadas terminado terminados finalizada finalizadas finalizado finalizados');
 
   const temas = TEMAS_RE.filter(([, re]) => re.test(original)).map(([t]) => t);
-  return { sel, etiquetas, paises: sel.pais ?? [], sectores: sel.sector ?? [], aliados: sel.aliado ?? [], temas };
+
+  // Lo que no se pudo traducir a un filtro: se junta en frases («Nueva Zelanda») y se avisa en lugar de ignorarlo.
+  const noAplicado: string[] = [];
+  let actual: string[] = [];
+  const cerrar = () => { if (actual.length) noAplicado.push(actual.join(' ')); actual = []; };
+  for (const palabra of original.match(/[\p{L}\p{N}]+/gu) ?? []) {
+    const n = norm(palabra);
+    const esFiltroAnio = /^\d+$/.test(n);
+    const sinTraducir = n.length >= 3 && !PARADAS.has(n) && !GENERICAS.has(n) && !estaConsumida(n) && (esFiltroAnio ? n.length === 4 : true);
+    if (sinTraducir) actual.push(palabra); else cerrar();
+  }
+  cerrar();
+  return { sel, etiquetas, paises: sel.pais ?? [], sectores: sel.sector ?? [], aliados: sel.aliado ?? [], temas, noAplicado };
 }
 
 const qs = (sel: Seleccion) => {
@@ -250,18 +283,24 @@ export function responder(pregunta: string, ctx: { interacciones: Interaccion[];
   const hayEntidades = Object.keys(e.sel).length > 0;
   if (!hayEntidades && !/interacci|cuant|cooperaci|aliad|pais|relacion|bogota|que hace/.test(q)) return {
     texto: ['No estoy seguro de haber entendido. ¿Sobre qué quieres saber?'],
+    entendio: false,
     sugerencias: ['¿Cuántas interacciones hay en 2026?', 'Convocatorias abiertas de clima', '¿Qué noticias hay hoy?', 'Índices del sector Movilidad', '¿Qué es una interacción?'],
   };
   const { resultado } = facetar(interacciones, FACETAS_LISTADO, e.sel);
   if (!resultado.length) return {
     texto: [`No encontré interacciones con: ${e.etiquetas.join(', ')}. Prueba quitando alguna condición.`],
     filtros: e.etiquetas,
+    noAplicado: e.noAplicado.length ? e.noAplicado : undefined,
     sugerencias: ['¿Cuántas interacciones hay en 2026?', '¿Con qué países trabaja más Bogotá?'],
     fuente: 'GLOBO · fecha de corte 30 nov 2026',
   };
-  const aliados = countBy(resultado, (i) => i.aliados.map((a) => aliadoPorId.get(a.aliadoId)?.nombre ?? '—'));
+  // Con una región pedida, el resumen cuenta solo a los aliados de esa región (si no, aparecerían aliados de España o multilaterales).
+  const regionDe = (aliadoId: string) => { const p = aliadoPorId.get(aliadoId)?.pais; return p ? paisPorIso.get(p)?.region ?? '—' : 'Multilateral'; };
+  const regionesPedidas = e.sel.region;
+  const aliadosDe = (i: Interaccion) => (regionesPedidas ? i.aliados.filter((a) => regionesPedidas.includes(regionDe(a.aliadoId))) : i.aliados);
+  const aliados = countBy(resultado, (i) => aliadosDe(i).map((a) => aliadoPorId.get(a.aliadoId)?.nombre ?? '—'));
   const tipos = countBy(resultado, (i) => i.tipoColaboracion);
-  const paises = countBy(resultado, (i) => i.aliados.map((a) => { const p = aliadoPorId.get(a.aliadoId)?.pais; return p ? paisPorIso.get(p)!.nombre : 'Multilateral'; }));
+  const paises = countBy(resultado, (i) => aliadosDe(i).map((a) => { const p = aliadoPorId.get(a.aliadoId)?.pais; return p ? paisPorIso.get(p)!.nombre : 'Multilateral'; }));
   const entidades = countBy(resultado, (i) => entidadPorId.get(i.entidadId)?.sigla ?? '—');
   const vigentes = resultado.filter((i) => i.estado === 'Vigente').length;
   const datos: [string, string][] = [
@@ -270,13 +309,14 @@ export function responder(pregunta: string, ctx: { interacciones: Interaccion[];
     ['Aliados principales', top(aliados)],
     ['Tipos más frecuentes', top(tipos)],
   ];
-  if (!e.paises.length) datos.push(['Países', top(paises)]);
+  if (!e.paises.length) datos.push([regionesPedidas ? 'Países de la región' : 'Países', top(paises)]);
   if (!e.sel.entidad) datos.push(['Entidades', top(entidades)]);
   const params = qs(e.sel);
   return {
     texto: [hayEntidades ? `Encontré ${num(resultado.length)} interacciones con estos filtros:` : `GLOBO tiene ${num(resultado.length)} interacciones registradas. Este es el panorama:`],
     datos,
     filtros: e.etiquetas,
+    noAplicado: e.noAplicado.length ? e.noAplicado : undefined,
     enlaces: [
       { label: hayEntidades ? 'Aplicar filtros en el resumen' : 'Ver el resumen', to: `/${params ? '?' + params : ''}` },
       { label: 'Ver el listado', to: `/interacciones${params ? '?' + params : ''}` },

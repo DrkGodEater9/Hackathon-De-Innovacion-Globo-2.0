@@ -8,7 +8,9 @@ import { exportarExcel } from '../../lib/exportar';
 import { facetar, useFiltrosURL } from '../../lib/facetas';
 import { FACETAS_LISTADO } from '../../lib/filtrosInteracciones';
 import { cop, fecha, norm, num, valorCopInteraccion } from '../../lib/format';
-import { puedeEditar, useStore } from '../../state/store';
+import { puedeEditar } from '../../lib/permisos';
+import { useRastrearBusqueda } from '../../lib/analitica/react';
+import { useStore } from '../../state/store';
 
 type Orden = 'recientes' | 'antiguas' | 'nombre' | 'aporte' | 'aliados';
 
@@ -37,6 +39,7 @@ export default function Interacciones() {
     else r.sort((a, b) => b.fechaRegistro.localeCompare(a.fechaRegistro));
     return r;
   }, [resultado, orden]);
+  useRastrearBusqueda(f.texto, resultado.length);
   useEffect(() => setPage(0), [f.sel, f.texto, size, orden]);
   const pagina = ordenadas.slice(page * size, (page + 1) * size);
 
@@ -46,6 +49,7 @@ export default function Interacciones() {
         <div>
           <h1>Interacciones</h1>
           <p className="muted" style={{ margin: 0 }}>Todas las entidades distritales · {num(items.length)} registros{!usuario && ' · Consulta pública: para registrar o modificar hay que iniciar sesión'}</p>
+          <p className="small" style={{ margin: '6px 0 0' }}>¿Encontraste un error en un dato o quieres sugerir algo? <Link to="/buzon" data-track="buzon-desde-interacciones">Escríbenos en el buzón de sugerencias</Link>.</p>
         </div>
         {usuario && (
           <div className="row">

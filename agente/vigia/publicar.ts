@@ -1,6 +1,6 @@
 // Publica los hallazgos de una corrida en las tablas que ya leen la página y el chat (plan del Vigía §7):
 // noticia → `noticias`; oportunidad, premio, evento y llamado de red → `ofertas`. No se crea una base paralela.
-// Las filas salen con los MISMOS nombres de columna que supabase/migrations/20261202000000_vigia.sql.
+// Las filas salen con los mismos nombres de columna que las hojas (ver ESQUEMAS en repositorio/hojas.ts).
 
 import { IMAGEN_AMBITO, type Noticia } from '../../src/data/radar.ts';
 import type { FuenteVigia } from '../../src/data/vigia.ts';

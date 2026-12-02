@@ -1,5 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Campo } from '../../components/Campo';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/ui';
 import {
@@ -8,7 +9,8 @@ import {
 } from '../../data/catalogos';
 import type { AporteAliado, Interaccion } from '../../data/types';
 import { aCop, cop, hoyISO, norm } from '../../lib/format';
-import { puedeEditar, useStore } from '../../state/store';
+import { esAdmin, puedeEditar } from '../../lib/permisos';
+import { useStore } from '../../state/store';
 import { accionHallazgo } from '../../state/vigiaStore';
 
 type Errores = Partial<Record<keyof Interaccion, string>>;
@@ -44,17 +46,6 @@ const SECCIONES: { titulo: string; campos: (keyof Interaccion)[] }[] = [
   { titulo: 'Avance de la interacción', campos: ['estado', 'formalizacion', 'fechaInicio', 'fechaFin', 'avance'] },
 ];
 
-function Campo({ id, label, req, error, hint, children }: { id: string; label: string; req?: boolean; error?: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}{req && <span className="req" aria-hidden="true">*</span>}</label>
-      {children}
-      {hint && !error && <span className="hint" id={`${id}-hint`}>{hint}</span>}
-      {error && <span className="error" id={`${id}-err`}><Icon name="alert" size={14} />{error}</span>}
-    </div>
-  );
-}
-
 export default function InteraccionForm() {
   const { id } = useParams();
   const { interacciones, usuario, guardarInteraccion, nuevoId } = useStore();
@@ -83,7 +74,7 @@ export default function InteraccionForm() {
   const errores = useMemo(() => validar(f), [f]);
   const err = (k: keyof Interaccion) => (intento ? errores[k] : undefined);
   const set = <K extends keyof Interaccion>(k: K, v: Interaccion[K]) => setF((x) => ({ ...x, [k]: v }));
-  const aria = (k: keyof Interaccion, name: string) => ({ id: name, 'aria-invalid': !!err(k), 'aria-describedby': err(k) ? `${name}-err` : `${name}-hint` });
+  const aria = (k: keyof Interaccion, name: string) => ({ id: name, 'aria-invalid': !!err(k) });
 
   // Aviso de posible duplicado: mismo nombre (normalizado) en la misma entidad
   const duplicado = useMemo(() => {
@@ -102,7 +93,9 @@ export default function InteraccionForm() {
   };
   const completas = SECCIONES.filter((_, i) => estadoSeccion(i) === 'done').length;
 
-  const guardar = (enviar: boolean) => {
+  const guardando = useRef(false);
+  const guardar = async (enviar: boolean) => {
+    if (guardando.current) return;
     if (enviar) {
       setIntento(true);
       if (Object.keys(errores).length) {
@@ -124,9 +117,14 @@ export default function InteraccionForm() {
       reg.flujo = 'REVISION_CDRI';
       acciones.push('Envió a revisión de la Consejería');
     }
-    guardarInteraccion(reg, acciones);
-    if (nueva && reg.origen?.tipo === 'hallazgo') accionHallazgo(reg.origen.id, { estado: 'convertido', interaccionId: reg.id }, `Convirtió en la interacción ${reg.id}`, usuario.nombre);
-    nav(`/interacciones/${reg.id}`, { state: { msg: enviar ? 'Interacción enviada a revisión de la Consejería.' : 'Cambios guardados.' } });
+    guardando.current = true;
+    const r = await guardarInteraccion(reg, acciones, { nueva, enviar });
+    guardando.current = false;
+    if (!r.ok) { toast(r.mensaje, true); return; }
+    // Con backend, el servidor asigna el id: se usa el que devolvió.
+    const guardada = r.interaccion;
+    if (nueva && guardada.origen?.tipo === 'hallazgo') accionHallazgo(guardada.origen.id, { estado: 'convertido', interaccionId: guardada.id }, `Convirtió en la interacción ${guardada.id}`, usuario.nombre);
+    nav(`/interacciones/${guardada.id}`, { state: { msg: enviar ? 'Interacción enviada a revisión de la Consejería.' : 'Cambios guardados.' } });
   };
 
   const agregarAliado = () => {
@@ -213,11 +211,11 @@ export default function InteraccionForm() {
                 {TIPOS_INSTRUMENTO.map((t) => <option key={t}>{t}</option>)}
               </select>
             </Campo>
-            <div className="field">
-              <span className="label">Características</span>
+            <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+              <legend className="label" style={{ padding: 0 }}>Características</legend>
               <label className="check"><input type="checkbox" checked={f.acompanamientoCDRI} onChange={(e) => set('acompanamientoCDRI', e.target.checked)} />Tuvo acompañamiento de la Consejería (CDRI)</label>
               <label className="check" style={{ minHeight: 32 }}><input type="checkbox" checked={f.esAplicacion} onChange={(e) => set('esAplicacion', e.target.checked)} />Es una aplicación o postulación a una convocatoria</label>
-            </div>
+            </fieldset>
           </div>
         </>)}
 
@@ -253,14 +251,14 @@ export default function InteraccionForm() {
             </div>
           </div>
           <hr className="sep" />
-          {err('aliados') && <p className="error field" style={{ marginBottom: 12 }}><span className="error" id="aliados-err"><Icon name="alert" size={14} />{err('aliados')}</span></p>}
+          {err('aliados') && <p className="error field" style={{ marginBottom: 12 }}><span className="error" id="aliados-err" role="alert"><Icon name="alert" size={14} />{err('aliados')}</span></p>}
           {f.aliados.length === 0 ? (
             <p className="muted small">Aún no has agregado aliados.</p>
           ) : (
             <div className="table-wrap">
               <table className="table">
                 <caption className="sr-only">Aliados agregados</caption>
-                <thead><tr><th>Aliado</th><th>Aporte no monetario</th><th className="num">Aporte en pesos</th><th><span className="sr-only">Opciones</span></th></tr></thead>
+                <thead><tr><th scope="col">Aliado</th><th scope="col">Aporte no monetario</th><th scope="col" className="num">Aporte en pesos</th><th scope="col"><span className="sr-only">Opciones</span></th></tr></thead>
                 <tbody>
                   {f.aliados.map((a) => {
                     const al = aliadoPorId.get(a.aliadoId);
@@ -282,18 +280,18 @@ export default function InteraccionForm() {
         {seccion(2, <>
           <div className="form-grid">
             <Campo id="entidadId" label="Entidad principal" req error={err('entidadId')}>
-              <select className="select" {...aria('entidadId', 'entidadId')} value={f.entidadId} onChange={(e) => set('entidadId', e.target.value)}>
+              <select className="select" {...aria('entidadId', 'entidadId')} disabled={!esAdmin(usuario)} value={f.entidadId} onChange={(e) => set('entidadId', e.target.value)}>
                 {[...ENTIDADES].sort((a, b) => a.nombre.localeCompare(b.nombre)).map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
               </select>
             </Campo>
             <div className="field">
-              <span className="label">Sector</span>
-              <input className="input" disabled value={entidadPorId.get(f.entidadId)?.sector ?? ''} aria-label="Sector de la entidad principal" />
+              <label htmlFor="sectorEntidad">Sector de la entidad principal</label>
+              <input id="sectorEntidad" className="input" readOnly aria-readonly="true" value={entidadPorId.get(f.entidadId)?.sector ?? ''} />
             </div>
             <div className="span-2">
               <Campo id="secundaria" label="Otras entidades distritales participantes" hint="Opcional.">
                 <div className="row" style={{ flexWrap: 'nowrap' }}>
-                  <select id="secundaria" className="select" value={secundaria} onChange={(e) => setSecundaria(e.target.value)}>
+                  <select id="secundaria" className="select" aria-describedby="secundaria-hint" value={secundaria} onChange={(e) => setSecundaria(e.target.value)}>
                     <option value="">Selecciona una entidad…</option>
                     {ENTIDADES.filter((e) => e.id !== f.entidadId && !f.entidadesSecundarias.includes(e.id)).sort((a, b) => a.nombre.localeCompare(b.nombre)).map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
                   </select>

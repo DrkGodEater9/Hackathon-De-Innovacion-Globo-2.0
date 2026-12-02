@@ -1,5 +1,5 @@
 // Configuración del asistente a partir de variables de entorno.
-// No usa process.env directamente para funcionar igual en Node (servidor local) y en Deno (Supabase).
+// No usa process.env directamente para funcionar igual en Node (servidor local) y en Apps Script.
 
 export type LeerEnv = (clave: string) => string | undefined;
 

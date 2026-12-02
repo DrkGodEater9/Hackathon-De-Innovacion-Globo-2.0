@@ -1,3 +1,4 @@
+import { descarga } from './analitica/rastreador';
 import { aliadoPorId, entidadPorId, FLUJO, nombrePais } from '../data/catalogos';
 import type { Interaccion } from '../data/types';
 import { aCop, valorCopInteraccion } from './format';
@@ -44,6 +45,7 @@ const esc = (v: string | number) => {
  * con tildes y columnas correctas.
  */
 export function exportarExcel(items: Interaccion[], nombre: string) {
+  descarga('reporte_excel', 'csv');
   const filas = [COLUMNAS.map((c) => c[0]).join(';'), ...items.map((i) => COLUMNAS.map(([, f]) => esc(f(i))).join(';'))];
   const blob = new Blob(['﻿' + filas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);

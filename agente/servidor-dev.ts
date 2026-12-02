@@ -8,7 +8,6 @@ import { leerConfig } from './config.ts';
 import { crearManejador } from './http.ts';
 import { crearClienteLLM } from './llm.ts';
 import { crearRepositorioLocal } from './repositorio/local.ts';
-import { crearRepositorioSupabase } from './repositorio/supabase.ts';
 
 try {
   process.loadEnvFile('.env');
@@ -17,12 +16,9 @@ try {
 }
 
 const env = (k: string) => process.env[k];
-const supabaseUrl = env('SUPABASE_URL');
-const supabaseLlave = env('SUPABASE_SERVICE_ROLE_KEY');
-const usarSupabase = env('REPOSITORIO') === 'supabase' && supabaseUrl && supabaseLlave;
-const repo = usarSupabase ? crearRepositorioSupabase(supabaseUrl, supabaseLlave) : crearRepositorioLocal();
+const repo = crearRepositorioLocal();
 // Con datos locales la fecha de referencia es la del prototipo (sus datos están fechados al 30 nov 2026).
-const config = leerConfig(env, { hoyPorDefecto: usarSupabase ? undefined : HOY });
+const config = leerConfig(env, { hoyPorDefecto: HOY });
 const llm = crearClienteLLM(config.proveedores, config.timeoutMs);
 const manejar = crearManejador({ repo, llm, config }, {
   origenes: (env('ORIGENES_PERMITIDOS') ?? '*').split(',').map((s) => s.trim()).filter(Boolean),

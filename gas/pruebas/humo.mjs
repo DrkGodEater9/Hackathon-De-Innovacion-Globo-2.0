@@ -3,6 +3,7 @@
 // simulados (gas/pruebas/servicios-falsos.mjs). Cada ejecución usa un contexto nuevo con el estado compartido (Propiedades,
 // Caché, Hojas), como hace Google con cada petición. No reemplaza una prueba en Google: la primera vez, sigue gas/README.md.
 
+import { createHmac } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -80,6 +81,8 @@ E.rutas.push({
 });
 
 const TOKEN = 'token-de-prueba';
+let TOKEN_ADMIN = null;
+let TOKEN_FUNC = null;
 const LLAVES = 'llaveA,llaveB';
 
 console.log('\nPrueba de humo del paquete de Apps Script');
@@ -97,6 +100,7 @@ const cfg = ejecutar('configurar', {});
 ok(cfg.faltan.length === 3 && cfg.faltan.some((x) => x.startsWith('SHEET_ID')) && cfg.faltan.some((x) => x.startsWith('CRON_TOKEN')), 'configurar() dice qué debe llenar la persona (SHEET_ID, CRON_TOKEN y una llave de IA)', cfg.faltan);
 ok(E.props.get('LLM_PROVEEDORES') === 'groq,gemini,openrouter' && E.props.get('VIGIA_MAX_IA') === '30', 'configurar() crea los valores por defecto no secretos');
 ok((E.props.get('INTERES_SAL') ?? '').length >= 30 && !S.estado.consola.some((l) => l.includes(E.props.get('INTERES_SAL'))), 'la sal de «Me interesa» se genera sola y no se imprime');
+ok((E.props.get('SESION_SECRETO') ?? '').length >= 64, 'configurar() genera SESION_SECRETO al azar (nadie tiene que conocerlo)');
 ok(['GROQ_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY'].every((k) => E.props.get(k) === ''), 'las llaves de IA se crean VACÍAS (el script nunca escribe llaves)');
 const antes = new Map(E.props);
 ejecutar('configurar', {});
@@ -125,6 +129,33 @@ post({ accion: 'admin', token: TOKEN, op: 'semillas' });
 ok(cuenta('ofertas') === antesFilas && cuenta('interacciones') === 4061, 'cargar las semillas dos veces no duplica filas (upsert por id)');
 const maxCelda = Math.max(...[...E.hojas.get('interacciones').celdas.values()].map((v) => String(v).length));
 ok(maxCelda < 49_000, `la celda más grande (${maxCelda} caracteres) cabe en el límite de Sheets`);
+
+console.log('\n2b. Cuentas, inicio de sesión y token firmado');
+const CC = 'Cédula de ciudadanía';
+const cuentaAdmin = { id: 'U-003', nombre: 'Administrador GLOBO', rol: 'ADMIN', entidadId: 'EN-01', tipoDocumento: CC, documento: '1000000001', clave: 'clave-admin-segura' };
+const cuentaFunc = { id: 'U-001', nombre: 'Funcionario IDT', rol: 'ENLACE_ENTIDAD', entidadId: 'EN-03', tipoDocumento: CC, documento: '1000000002', clave: 'clave-func-segura' };
+ok(post({ accion: 'admin', op: 'crear_usuario', ...cuentaAdmin }).estado === 401, 'crear_usuario sin el token de administración → 401');
+ok(post({ accion: 'admin', token: TOKEN, op: 'crear_usuario', ...cuentaAdmin, clave: 'corta' }).error === 'clave_debil', 'crear_usuario rechaza claves de menos de 10 caracteres');
+ok(post({ accion: 'admin', token: TOKEN, op: 'crear_usuario', ...cuentaAdmin, rol: 'SUPERUSUARIO' }).estado === 400, 'crear_usuario rechaza roles que no existen');
+ok(post({ accion: 'admin', token: TOKEN, op: 'crear_usuario', ...cuentaAdmin }).estado === 201, 'crear_usuario crea el administrador');
+ok(post({ accion: 'admin', token: TOKEN, op: 'crear_usuario', ...cuentaFunc }).estado === 201, 'crear_usuario crea el funcionario');
+const hojaUsuarios = [...E.hojas.get('usuarios').celdas.values()].map(String).join('|');
+ok(!hojaUsuarios.includes('1000000001') && !hojaUsuarios.includes('clave-admin-segura'), 'la hoja de usuarios no guarda el documento ni la clave en claro');
+const ingreso = (c, anonimo = 'navegador-login-1') => post({ accion: 'login', tipoDocumento: c.tipoDocumento, documento: c.documento, clave: c.clave, anonimo });
+const loginAdmin = ingreso(cuentaAdmin);
+ok(loginAdmin.estado === 200 && loginAdmin.usuario?.rol === 'ADMIN' && typeof loginAdmin.token === 'string' && loginAdmin.exp > Date.now(), 'el administrador inicia sesión y recibe un token', loginAdmin);
+ok(!JSON.stringify(loginAdmin).includes('clave_hash') && !JSON.stringify(loginAdmin).includes(E.props.get('SESION_SECRETO')), 'la respuesta del login no trae hash de clave ni el secreto');
+const loginFunc = ingreso(cuentaFunc, 'navegador-login-2');
+ok(loginFunc.estado === 200 && loginFunc.usuario?.rol === 'ENLACE_ENTIDAD' && loginFunc.usuario?.entidadId === 'EN-03', 'el funcionario inicia sesión con su rol y su entidad');
+const mala = ingreso({ ...cuentaAdmin, clave: 'otra-clave-cualquiera' }, 'navegador-login-3');
+const inexistente = ingreso({ ...cuentaAdmin, documento: '9999999999' }, 'navegador-login-4');
+ok(mala.estado === 401 && inexistente.estado === 401 && mala.error === inexistente.error && mala.mensaje === inexistente.mensaje, 'clave mala y cuenta inexistente dan la MISMA respuesta (no se puede averiguar qué cuentas existen)', { mala, inexistente });
+ok(post({ accion: 'login', tipoDocumento: 'Libreta militar', documento: '1000000001', clave: 'x', anonimo: 'navegador-login-5' }).estado === 400, 'un tipo de documento inválido → 400');
+let ult; for (let i = 0; i < 7; i++) ult = ingreso({ ...cuentaFunc, clave: 'intento-' + i }, 'navegador-rotando-' + i);
+ok(ult.estado === 429, 'tras 5 claves malas a la misma cuenta se bloquea aunque cambie de navegador (límite por cuenta)', ult);
+ok(ingreso(cuentaFunc, 'navegador-login-6').estado === 429, 'mientras dura el bloqueo ni la clave correcta entra');
+TOKEN_ADMIN = loginAdmin.token;
+TOKEN_FUNC = loginFunc.token;
 
 console.log('\n3. Chat: llaves múltiples y pausa entre ejecuciones');
 const pregunta = { accion: 'chat', pregunta: 'Becas de maestría abiertas', historial: [], contexto: { ruta: '/' }, sesion: false, anonimo: 'anonimo-0001' };
@@ -165,12 +196,72 @@ let nCaso = 0;
 for (const [q, sesion, herramienta, args, agente] of casos) {
   escenario = { herramienta, args };
   resultadoHerramienta = null;
-  const r = post({ ...uno('caso-herramienta-' + String(nCaso++).padStart(3, '0')), pregunta: q, sesion });
+  const r = post({ ...uno('caso-herramienta-' + String(nCaso++).padStart(3, '0')), pregunta: q, ...(sesion ? { token: TOKEN_FUNC } : {}) });
   const sinError = resultadoHerramienta !== null && !/"error"/.test(resultadoHerramienta);
   if (['buscar_interacciones', 'obtener_interaccion'].includes(herramienta)) ok(!/"usuario"|Enlace [A-Z]|Administrador GLOBO/.test(resultadoHerramienta ?? ''), herramienta + ' sin sesión no expone nombres de personas', String(resultadoHerramienta).slice(0, 200));
   ok(r.ok && sinError, herramienta + ' (' + (r.agentes ?? []).join('+') + ') funciona dentro del paquete', { agentes: r.agentes, vio: String(resultadoHerramienta).slice(0, 200), texto: r.texto });
 }
 escenario = null;
+
+console.log('\n3c. La sesión la decide el servidor, no el navegador');
+const sesionDe = (extra) => { escenario = { herramienta: 'bandeja_vigia', args: { vista: 'nuevos_aliados' } }; resultadoHerramienta = null; const r = post({ ...uno('caso-sesion-' + Math.random().toString(36).slice(2)), pregunta: '¿qué organizaciones no aliadas pide más la ciudadanía en la bandeja del vigia?', ...extra }); escenario = null; return { r, vio: String(resultadoHerramienta) }; };
+const falso = sesionDe({ sesion: true });
+ok(falso.r.ok && /uso interno|iniciar sesión/i.test(falso.vio), 'sesion:true sin token NO habilita las herramientas internas', falso.vio.slice(0, 200));
+const forjado = post({ ...uno('caso-forjado-0001'), pregunta: 'hola', token: TOKEN_FUNC.slice(0, -4) + 'abcd' });
+ok(forjado.estado === 401 && forjado.error === 'token_invalido', 'un token con la firma alterada → 401');
+const otraCarga = encodeURIComponent(JSON.stringify({ sub: 'U-001', rol: 'ADMIN', ent: 'EN-03', exp: Date.now() + 1e9 }));
+ok(post({ ...uno('caso-forjado-0002'), pregunta: 'hola', token: otraCarga + '.' + TOKEN_FUNC.split('.').pop() }).estado === 401, 'cambiar el rol dentro del token invalida la firma → 401');
+const conToken = sesionDe({ token: TOKEN_FUNC });
+ok(conToken.r.ok && !/uso interno|iniciar sesión/i.test(conToken.vio) && conToken.vio !== 'null', 'con un token válido sí se habilitan', conToken.vio.slice(0, 200));
+// Un token bien firmado (la prueba conoce el secreto) pero ya vencido
+const cargaVencida = encodeURIComponent(JSON.stringify({ sub: 'U-001', rol: 'ENLACE_ENTIDAD', ent: 'EN-03', exp: Date.now() - 1000 }));
+const firmaVencida = createHmac('sha256', E.props.get('SESION_SECRETO')).update(cargaVencida, 'utf8').digest('hex');
+const vencido = post({ ...uno('caso-vencido-0001'), pregunta: 'hola', token: cargaVencida + '.' + firmaVencida });
+ok(vencido.estado === 401 && vencido.error === 'sesion_expirada', 'un token vencido → 401 sesion_expirada (el navegador pide iniciar sesión de nuevo)', vencido);
+
+console.log('\n3d. Interacciones: los permisos se aplican en el servidor, con el rol del token');
+const formulario = (extra = {}) => ({ nombre: 'Memorando con la ciudad de Lyon', entidadId: 'EN-03', entidadesSecundarias: [], aliados: [], descripcion: 'Intercambio de buenas prácticas', fechaRegistro: '2026-12-01', ...extra });
+const guardarI = (token, interaccion, extra = {}) => post({ accion: 'interaccion_guardar', ...(token ? { token } : {}), interaccion, nueva: true, enviar: false, ...extra });
+ok(guardarI(null, formulario()).estado === 401, 'guardar sin token → 401');
+ok(guardarI(TOKEN_FUNC.slice(0, -3) + 'xyz', formulario()).estado === 401, 'guardar con un token alterado → 401');
+const creada = guardarI(TOKEN_FUNC, formulario({ flujo: 'APROBADA', id: '9999-0001' }));
+ok(creada.estado === 200 && /^2026-\d{4}$/.test(creada.interaccion?.id) && creada.interaccion.id !== '9999-0001' && creada.interaccion.flujo === 'BORRADOR', 'el funcionario crea una interacción: el servidor asigna el id y el estado (ignora lo que mande el navegador)', creada);
+ok(creada.interaccion?.historial?.[0]?.usuario === 'Funcionario IDT' && creada.interaccion.historial[0].rol === 'ENLACE_ENTIDAD', 'el historial lo escribe el servidor con el nombre y rol del token');
+const otraId = guardarI(TOKEN_FUNC, formulario({ nombre: 'Otra interacción distinta' }));
+ok(otraId.estado === 200 && otraId.interaccion.id !== creada.interaccion.id, 'una segunda interacción recibe otro id (no se repiten)', [creada.interaccion?.id, otraId.interaccion?.id]);
+ok(guardarI(TOKEN_FUNC, formulario({ entidadId: 'EN-09' })).estado === 403, 'el funcionario no puede registrar a nombre de otra entidad → 403');
+ok(guardarI(TOKEN_FUNC, formulario({ nombre: 'abc' })).estado === 400, 'un nombre demasiado corto → 400');
+const id1 = creada.interaccion.id;
+const aEntidad9 = guardarI(TOKEN_ADMIN, formulario({ entidadId: 'EN-09', nombre: 'Interacción de otra entidad' }));
+ok(aEntidad9.estado === 200 && aEntidad9.interaccion.entidadId === 'EN-09', 'el administrador sí puede registrar a nombre de cualquier entidad');
+const pasoFlujo = (token, id, accion, comentario) => post({ accion: 'interaccion_transicion', token, id, paso: accion, comentario });
+// La acción del flujo viaja en `paso` para no chocar con la `accion` de la solicitud
+ok(pasoFlujo(TOKEN_FUNC, aEntidad9.interaccion.id, 'ENVIAR').estado === 403, 'el funcionario no puede enviar la interacción de otra entidad → 403');
+const editada = guardarI(TOKEN_FUNC, { ...formulario({ nombre: 'Memorando con Lyon (ajustado)' }), id: id1 }, { nueva: false });
+ok(editada.estado === 200 && editada.interaccion.nombre.includes('ajustado') && editada.interaccion.flujo === 'BORRADOR', 'el funcionario edita su borrador');
+const enviada = pasoFlujo(TOKEN_FUNC, id1, 'ENVIAR');
+ok(enviada.estado === 200 && enviada.interaccion.flujo === 'REVISION_CDRI', 'el funcionario envía su interacción a revisión');
+ok(guardarI(TOKEN_FUNC, { ...formulario(), id: id1 }, { nueva: false }).estado === 403, 'ya en revisión, el funcionario ya no puede editarla → 403');
+for (const paso of ['VALIDAR', 'APROBAR', 'DEVOLVER']) ok(pasoFlujo(TOKEN_FUNC, id1, paso, 'comentario largo').estado === 403, `el funcionario no puede ${paso} → 403`);
+ok(pasoFlujo(TOKEN_ADMIN, id1, 'DEVOLVER', '   ').estado === 400, 'devolver sin comentario → 400');
+ok(pasoFlujo(TOKEN_ADMIN, id1, 'APROBAR').estado === 403, 'el administrador no puede aprobar saltándose la validación → 403');
+const validada = pasoFlujo(TOKEN_ADMIN, id1, 'VALIDAR');
+ok(validada.estado === 200 && validada.interaccion.flujo === 'REVISION_ADMIN', 'el administrador valida');
+const aprobada = pasoFlujo(TOKEN_ADMIN, id1, 'APROBAR');
+ok(aprobada.estado === 200 && aprobada.interaccion.flujo === 'APROBADA', 'el administrador aprueba');
+ok(aprobada.interaccion.historial.map((h) => h.accion).join('|') === 'Creó la interacción|Actualizó la información|Envió a revisión de la Consejería|Validó y envió al administrador|Aprobó la interacción', 'el historial cuenta la historia completa, paso a paso', aprobada.interaccion.historial.map((h) => h.accion));
+ok(pasoFlujo(TOKEN_ADMIN, id1, 'APROBAR').estado === 403, 'una interacción aprobada no admite más pasos');
+ok(pasoFlujo(TOKEN_ADMIN, '2026-0000', 'ENVIAR').estado === 404, 'una interacción inexistente → 404');
+ok(post({ accion: 'interaccion_transicion', token: TOKEN_ADMIN, id: 'no-es-un-id', paso: 'ENVIAR' }).estado === 400, 'un id con formato inválido → 400');
+const publicas = post({ accion: 'interacciones_cambios' });
+ok(publicas.ok && publicas.interacciones.length === 3 && publicas.interacciones.every((i) => i.historial.every((h) => h.usuario === '')), 'la consulta pública devuelve solo lo que cambiaron personas (3) y SIN nombres');
+ok(!JSON.stringify(publicas).includes('Funcionario IDT') && !JSON.stringify(publicas).includes('Administrador GLOBO'), 'ningún nombre de persona aparece en la respuesta pública');
+ok(publicas.interacciones.find((i) => i.id === id1).historial.every((h) => h.rol && h.entidadId), 'pero sí quedan el rol y la entidad de cada paso');
+const conNombres = post({ accion: 'interacciones_cambios', token: TOKEN_FUNC });
+ok(conNombres.interacciones.find((i) => i.id === id1).historial[0].usuario === 'Funcionario IDT', 'con una sesión válida sí se ven los nombres');
+const hojaI = E.hojas.get('interacciones');
+let deUsuario = 0; for (const [k, v] of hojaI.celdas) if (v === 'usuario') deUsuario++;
+ok(deUsuario === 3, 'en la hoja solo esas 3 filas quedan marcadas como escritas por una persona (las 4.061 de la carga inicial siguen como semilla)', deUsuario);
 
 console.log('\n4. «Me interesa para Bogotá»');
 const filasOfertas = [...E.hojas.get('ofertas').celdas.entries()];

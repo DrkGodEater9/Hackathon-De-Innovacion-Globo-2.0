@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { Senal } from '../data/radar';
+import { preguntaAsistente } from '../lib/analitica/rastreador';
 import { responder, type Respuesta } from '../lib/asistente';
 import { iaConfigurada, preguntar } from '../lib/chatCliente';
 import type { ContextoPagina, MensajeHistorial, Tarjeta } from '../lib/chatTipos';
@@ -160,6 +161,11 @@ function Burbuja({ r, onSugerencia, onEnlace }: { r: Respuesta; onSugerencia: (s
           {r.filtros.map((f) => <span key={f} className="tag">{f}</span>)}
         </div>
       )}
+      {r.noAplicado && r.noAplicado.length > 0 && (
+        <p className="bot-filters small" role="note" style={{ marginTop: 6 }}>
+          <strong>No pude aplicar:</strong> {r.noAplicado.map((x, i) => <span key={x}>{i > 0 ? ', ' : ''}«{x}»</span>)}. Revisa si está bien escrito o prueba con otro término.
+        </p>
+      )}
       {r.enlaces && r.enlaces.length > 0 && (
         <div className="bot-links">
           {r.enlaces.map((e, k) => <Link key={e.to + k} to={e.to} className={`btn btn-sm ${k === 0 ? 'btn-primary' : 'btn-secondary'}`} style={k === 0 ? { color: '#fff' } : undefined} onClick={onEnlace}>{e.label}</Link>)}
@@ -229,6 +235,10 @@ export function Asistente() {
     setTexto('');
     setCargando(true);
     const r = await preguntar(p, historial, contexto, { interacciones, conSesion: !!usuario });
+    // Medición propia (solo con consentimiento y sin guardar datos personales): pregunta anonimizada, si se entendió, región y tema pedidos.
+    const region = r.filtros?.find((x) => x.startsWith('Región: '))?.slice(8);
+    const tema = r.filtros?.find((x) => x.startsWith('Sector '))?.slice(7);
+    preguntaAsistente(p, r.entendio !== false, region, tema);
     if (id !== conversacion.current) return; // la persona reinició la conversación mientras esperaba
     setMsgs((m) => [...m, { de: 'globo', r }]);
     setCargando(false);
@@ -244,7 +254,7 @@ export function Asistente() {
   return (
     <>
       {!abierto && (
-        <button ref={boton} type="button" className="bot-fab" onClick={() => setAbierto(true)} aria-haspopup="dialog">
+        <button ref={boton} type="button" className="bot-fab" data-track="asistente-abrir" onClick={() => setAbierto(true)} aria-haspopup="dialog">
           <Icon name="chat" size={20} /> <span>Pregúntale a GLOBO</span>
         </button>
       )}
