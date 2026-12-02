@@ -7,12 +7,13 @@ import { ConFiltros, FiltrosActivos, PanelFiltros } from '../../components/Filtr
 import { NoticiaCard } from '../../components/radar';
 import { WorldMap } from '../../components/WorldMap';
 import { INDICES, tendencia } from '../../data/indices';
-import { HOY, NOTICIAS } from '../../data/radar';
 import { aliadoPorId, paisPorIso, type EstadoFlujo } from '../../data/catalogos';
 import { facetar, useFiltrosURL } from '../../lib/facetas';
 import { FACETAS_DASHBOARD } from '../../lib/filtrosInteracciones';
 import { cop, countBy, norm, num } from '../../lib/format';
 import { paisesDe, porAliado, porAnio, porColaboracion, porNaturaleza, porODS, porPais, porSector, porTipoAccion, resumen } from '../../lib/stats';
+import { LINEA_BASE } from '../../lib/analitica/indicadores';
+import { useNoticiasRadar } from '../../lib/noticiasRadar';
 import { esAdmin, puedeVerBuzon } from '../../lib/permisos';
 import { useStore } from '../../state/store';
 
@@ -69,14 +70,15 @@ function ConsultaPublicaInicio() {
 /** Franja diaria del radar: lo más reciente que importa a Bogotá. */
 function HoyEnRadar() {
   const { interacciones } = useStore();
-  const ultimas = NOTICIAS.slice(0, 3);
+  const { noticias, hoy, cargando } = useNoticiasRadar();
+  const ultimas = noticias.slice(0, 3);
   const mejoran = INDICES.filter((ix) => tendencia(ix).mejora > 0).length;
   return (
     <section className="card card-pad radar-strip" aria-labelledby="radar-title" style={{ marginBottom: 20 }}>
       <div className="card-head" style={{ marginBottom: 12 }}>
         <div>
           <h2 id="radar-title" style={{ fontSize: '1.1rem' }}>Hoy en el radar internacional</h2>
-          <p className="small muted mt-0">{NOTICIAS.filter((n) => n.fecha === HOY).length} novedades de hoy para Bogotá · Bogotá mejora en {mejoran} de {INDICES.length} índices internacionales</p>
+          <p className="small muted mt-0">{cargando ? 'Cargando novedades' : `${noticias.filter((n) => n.fecha === hoy).length} novedades de hoy para Bogotá`} · Bogotá mejora en {mejoran} de {INDICES.length} índices internacionales</p>
         </div>
         <div className="row" style={{ gap: 6 }}>
           <Link to="/actualidad" className="btn btn-primary btn-sm" style={{ color: '#fff' }}>Ver actualidad <Icon name="arrowRight" size={16} /></Link>
@@ -153,6 +155,12 @@ export default function Inicio() {
 
       {vista === 'resumen' ? (
         <div role="tabpanel" className="stack">
+          <div className="notice notice-info" role="note" style={{ marginBottom: 16 }}>
+            <Icon name="info" size={16} />
+            <p className="small" style={{ margin: 0 }}>
+              Datos de demostración: las cifras de este prototipo son sintéticas y tienen otra escala. GLOBO real registra {num(LINEA_BASE.relacionamientos)} relacionamientos, {num(LINEA_BASE.aliados)} aliados internacionales, {num(LINEA_BASE.instrumentos)} instrumentos de cooperación y {num(LINEA_BASE.entidades)} entidades distritales (línea base del reto).
+            </p>
+          </div>
           <div>
             <div className="kpis kpis-5">
               {GRUPOS.map((g) => <Kpi key={g.id} label={g.label} value={porGrupo.get(g.id)!.length} icon={g.icon} color={g.color} />)}

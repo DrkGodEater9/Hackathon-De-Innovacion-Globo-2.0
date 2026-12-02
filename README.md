@@ -2,7 +2,12 @@
 
 Prototipo para el **Hackathon de Innovación · Retos de Gestión Pública 2026 – Reto 2** (Consejería Distrital de Relaciones Internacionales de Bogotá).
 
-> **Fase 1 (este commit): réplica renovada de GLOBO 1.0.** Reproduce lo que hace hoy GLOBO, con un diseño nuevo basado en la identidad visual de la Alcaldía de Bogotá y en los lineamientos GOV.CO. Las funcionalidades nuevas del reto (portal público completo, datos abiertos, referentes, oportunidades, asistente con IA, noticias e índices internacionales) se agregan en fases siguientes.
+> El prototipo ya incluye:
+> - **Portal público:** inicio con tableros e indicadores, mapa interactivo por país, consulta pública de interacciones con trazabilidad (sin nombres de personas), fichas de país, actualidad (radar automático con noticias reales de fuentes verificadas; simuladas si no hay backend), índices internacionales, oportunidades del Boletín de Oferta Internacional y tipología.
+> - **Datos abiertos y participación:** catálogo con descarga CSV/JSON (licencia CC BY 4.0), API pública de solo lectura `/api/v1` con OpenAPI, buzón de sugerencias y registro opcional (simulados en el navegador).
+> - **Gestión interna con sesión** (administrador y funcionario): formulario guiado, flujo de aprobación, reportes, Vigía internacional, Tendencias y patrones, ¿Con quién conversar? y Uso de la plataforma con los cinco indicadores de éxito.
+> - **Asistente GLOBO** con IA (agentes con modelos gratuitos y un arnés que los mantiene dentro de sus funciones, carpeta `agente/`) y respaldo por reglas.
+> - **Arquitectura:** frontend en Vercel; backend en Google Apps Script y Google Sheets (`gas/`).
 
 ⚠️ **Todos los datos son sintéticos.** Se generan de forma determinística en `src/data/seed.ts` respetando la estructura y los catálogos de la matriz de cooperación de GLOBO, pero ningún registro es real y no hay datos personales (Ley 1581 de 2012, Anexo 1 del reto).
 

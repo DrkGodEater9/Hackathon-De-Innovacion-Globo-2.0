@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { aliadoPorId, paisPorIso } from '../data/catalogos';
 import { INDICES, tendencia } from '../data/indices';
-import { NOTICIAS } from '../data/radar';
 import type { Interaccion } from '../data/types';
 import { num } from '../lib/format';
+import { useNoticiasRadar } from '../lib/noticiasRadar';
 import { evaluarAliado } from '../lib/relacionamiento';
 import { paisesDe } from '../lib/stats';
 import { Icon } from './Icon';
@@ -15,7 +15,8 @@ export function ContextoEstrategico({ i, todas, interno = true }: { i: Interacci
   const evals = useMemo(() => (!interno ? [] : i.aliados.map((a) => evaluarAliado(aliadoPorId.get(a.aliadoId)!, todas))), [i, todas, interno]);
   const paises = paisesDe(i).filter((p): p is string => !!p);
   const nombres = new Set(i.aliados.map((a) => aliadoPorId.get(a.aliadoId)?.nombre));
-  const noticias = NOTICIAS.filter((n) => n.paises.some((p) => paises.includes(p)) || n.aliados.some((a) => nombres.has(a))).slice(0, 3);
+  const radar = useNoticiasRadar();
+  const noticias = radar.noticias.filter((n) => n.paises.some((p) => paises.includes(p)) || n.aliados.some((a) => nombres.has(a))).slice(0, 3);
   const indices = INDICES.filter((ix) => ix.aportan.includes(i.tipoColaboracion));
 
   return (

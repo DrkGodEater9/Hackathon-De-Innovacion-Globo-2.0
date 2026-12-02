@@ -4,8 +4,8 @@ import { Icon } from '../../components/Icon';
 import { NivelChip, NoticiaCard } from '../../components/radar';
 import { BarList, ColumnChart, Kpi } from '../../components/ui';
 import { ALIADOS, paisPorIso } from '../../data/catalogos';
-import { NOTICIAS } from '../../data/radar';
 import { countBy, num } from '../../lib/format';
+import { useNoticiasRadar } from '../../lib/noticiasRadar';
 import { evaluarAliado } from '../../lib/relacionamiento';
 import { anio, paisesDe, porAnio, porColaboracion, porTipoAccion } from '../../lib/stats';
 import { useStore } from '../../state/store';
@@ -17,7 +17,8 @@ export default function Pais() {
 
   const its = useMemo(() => interacciones.filter((i) => paisesDe(i).includes(iso)), [interacciones, iso]);
   const aliados = useMemo(() => ALIADOS.filter((a) => a.pais === iso).map((a) => evaluarAliado(a, interacciones)).sort((a, b) => b.interacciones - a.interacciones), [iso, interacciones]);
-  const noticias = NOTICIAS.filter((n) => n.paises.includes(iso));
+  const radar = useNoticiasRadar();
+  const noticias = radar.noticias.filter((n) => n.paises.includes(iso));
   const temas = useMemo(() => countBy(its, (i) => i.politica).filter(([t]) => t !== 'No aplica'), [its]);
   const ultimoAnio = its.filter((i) => anio(i) === '2026').length;
   const anterior = its.filter((i) => anio(i) === '2025').length;

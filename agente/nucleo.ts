@@ -95,8 +95,9 @@ export async function atenderSolicitud(s: Solicitud, deps: DepsNucleo): Promise<
       case 'chat': return await chat(cuerpo, deps);
       case 'interes': return await interes(cuerpo, deps);
       case 'hallazgos': return await hallazgos(deps);
+      case 'noticias': return await noticias(deps);
       case 'admin': return await admin(cuerpo, deps);
-      default: return error(400, 'accion_desconocida', 'Usa POST con {"accion": "login" | "chat" | "interes" | "hallazgos" | "interacciones_cambios" | "interaccion_guardar" | "interaccion_transicion" | "admin"}.');
+      default: return error(400, 'accion_desconocida', 'Usa POST con {"accion": "login" | "chat" | "interes" | "hallazgos" | "noticias" | "interacciones_cambios" | "interaccion_guardar" | "interaccion_transicion" | "admin"}.');
     }
   } catch (e) {
     // Nunca se devuelve el detalle del error al navegador (puede incluir rutas o datos): solo queda en el registro de Apps Script.
@@ -214,6 +215,19 @@ async function hallazgos(d: DepsNucleo): Promise<Salida> {
       cierre: h.cierre, fuente: h.fuente.nombre, url: h.url, origen: h.origen, intereses: ints.get(h.id)?.total ?? 0,
     }));
   return { ok: true, estado: 200, fecha: hoy, total: lista.length, hallazgos: lista };
+}
+
+/**
+ * Noticias reales del radar para la página Actualidad: las del radar automático y las del Vigía de los últimos 30 días.
+ * Las simuladas del prototipo no se devuelven (la página las usa solo si no hay reales) ni las que la Consejería descartó.
+ */
+async function noticias(d: DepsNucleo): Promise<Salida> {
+  const hoy = d.config.hoy();
+  const desde = new Date(Date.parse(hoy) - 30 * 864e5).toISOString().slice(0, 10);
+  const lista = (await d.repo.noticias())
+    .filter((n) => !n.simulada && n.fecha >= desde)
+    .slice(0, 300);
+  return { ok: true, estado: 200, fecha: hoy, total: lista.length, noticias: lista };
 }
 
 async function admin(b: Record<string, unknown>, d: DepsNucleo): Promise<Salida> {

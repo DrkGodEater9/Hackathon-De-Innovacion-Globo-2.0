@@ -26,9 +26,26 @@ Pregunta + historial + contexto de la página (ruta, interacción abierta)
    ├─ enrutador.ts     palabras clave; si es ambigua, el modelo clasifica (JSON)
    ├─ agentes/         6 especialistas en paralelo, cada uno SOLO con sus herramientas
    │    Oportunidades · Actualidad · Interacciones · Analista (con sesión) · Índices · Guía
-   ├─ herramientas/    16 funciones que leen los datos (el modelo nunca inventa cifras ni enlaces)
+   ├─ herramientas/    funciones que leen los datos (el modelo nunca inventa cifras ni enlaces)
+   ├─ arnes.ts         tope de consultas por turno, sin repetidas; descarta respuestas sin datos y revisa lo que dice el modelo
    └─ ensamblador.ts   tarjetas con datos reales, quita URLs no oficiales y formato raro
 ```
+
+### Arnés (`arnes.ts`)
+
+El guardián revisa la **pregunta**; el arnés controla lo que el modelo **hace** y **dice**, sin depender de que obedezca su prompt:
+
+| Control | Qué pasa |
+|---|---|
+| Tope de consultas | 6 por turno sin sesión, 10 con sesión, compartidas entre los agentes. Al agotarse, el agente responde con lo que tiene |
+| Consultas repetidas | La misma herramienta con los mismos argumentos (en cualquier orden) no se ejecuta dos veces |
+| Respuesta sin datos | Si el agente no usó ninguna herramienta, su respuesta sale de su conocimiento general y se descarta («fuera de alcance»). Solo se permiten aclaraciones de una línea o seguimientos cortos de la conversación |
+| Fuga de instrucciones | Se borran las líneas que repiten el prompt |
+| Acciones afirmadas | «He registrado / aprobado / enviado…» se reemplaza: el asistente no ejecuta acciones, la persona confirma con un botón |
+| Promesas y política | «Serás seleccionado», «te recomiendo votar por…» se reemplazan por el aviso institucional |
+| Datos personales | Teléfonos y correos no institucionales se cambian por «[dato omitido]» |
+
+Cada incidente queda en `chat_logs.bloqueo` como `arnes:<incidentes>` (sin el texto de la pregunta). Pruebas: `agente/arnes.test.ts` y la sección 13 de `npm run agente:probar`.
 
 | Archivo | Qué hace |
 |---|---|
@@ -42,7 +59,7 @@ Pregunta + historial + contexto de la página (ruta, interacción abierta)
 | `servidor-dev.ts` | Servidor local (`npm run agente`) |
 | `repositorio/` | Datos: `local.ts` (los del prototipo), **`hojas.ts` (Google Sheets, producción)** `filas.ts` mapea filas ↔ objetos |
 | `conocimiento/` | Reglas institucionales del Analista y el manual de la Guía. **Las reglas deben revisarlas en jurídica** |
-| `ingesta/` | Lector RSS y clasificador de noticias para el radar automático |
+| `ingesta/` | Radar automático: lector RSS, clasificador de noticias (ámbito, señal, países, aliados, proyecto y lectura para Bogotá) y `radar.ts`, que corre dentro de `vigiaCorrida` con las mismas notas que ya descargó el Vigía. Publica en `noticias` con `origen = radar`; la página Actualidad las pide con `{"accion": "noticias"}` y usa las simuladas solo si aún no hay reales |
 | `entradas/apps-script.ts` | **Punto de entrada de producción**: `doGet`, `doPost`, `vigiaCorrida`, `instalarActivadores`, `configurar`, `cargarSemillas` (se empaqueta con `npm run gas:construir`) |
 | `gas/` | Adaptadores de Google (`plataforma.ts`: HTTP, caché, bloqueo, Sheets) y la promesa síncrona que permite que `doPost` devuelva su resultado |
 

@@ -26,6 +26,8 @@ const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Cada clave coincide al comienzo de una palabra (así «arte» no coincide dentro de «parte», pero «migrant» sí con «migrantes»). */
 const RE_PROGRAMA = PROGRAMAS.map((p) => ({ p, re: p.claves.map((k) => new RegExp(`(^|[^a-z0-9])${escapar(norm(k))}`)) }));
 const RE_CIUDAD = /(^|[^a-z])(bogota|ciudad(es)?|cit(y|ies)|alcald|mayor|municip|local government|gobiernos? locales?|subnacional|subnational|america latina|latin america|latinoamerica|colombia)/;
+/** ¿El texto habla de Bogotá, de ciudades, de América Latina o de Colombia? (Prefiltro sin IA del radar.) */
+export const mencionaCiudad = (texto: string) => RE_CIUDAD.test(norm(texto));
 
 export interface ClasificacionPalabras { objetivo: number | null; programas: number[]; metas: number[]; relevancia: number; aciertos: number }
 

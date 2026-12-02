@@ -3,7 +3,7 @@
 //
 // Funciones globales que el build expone (y que se pueden ejecutar desde el editor de Apps Script):
 //   doGet, doPost         aplicación web
-//   vigiaCorrida          corrida del Vigía (la llaman los activadores de las 6:00 y las 13:00)
+//   vigiaCorrida          corrida del Vigía y del radar automático (la llaman los activadores de las 6:00 y las 13:00)
 //   instalarActivadores   crea los dos activadores (idempotente)
 //   configurar            crea las propiedades del script que falten y dice cuáles debes llenar tú
 //   cargarSemillas        sube a las hojas los datos del prototipo (oferta, noticias, interacciones, fuentes)
@@ -32,6 +32,7 @@ const TIEMPO_MAX_CORRIDA_MS = 5 * 60_000; // Apps Script corta a los 6 min: se t
 const DEFECTOS_NO_SECRETOS: Record<string, string> = {
   LLM_PROVEEDORES: 'groq,gemini,openrouter',
   VIGIA_MAX_IA: '30',
+  RADAR_MAX_IA: '20',
   AGENTE_MAX_PASOS: '4',
   LIMITE_PUBLICO: '20',
   LIMITE_SESION: '60',
@@ -84,7 +85,7 @@ function construir(inicio: number = Date.now()): Entorno {
   const repo = crearRepositorioHojas(almacen);
 
   const vigia = () => vigiaEnHojas({
-    almacen, llm, traerVarios: traerVariosGas(uso), hoy: hoyBogota(), maxIA: Number(env('VIGIA_MAX_IA') ?? 30),
+    almacen, llm, traerVarios: traerVariosGas(uso), hoy: hoyBogota(), maxIA: Number(env('VIGIA_MAX_IA') ?? 30), maxIARadar: Number(env('RADAR_MAX_IA') ?? 20),
     hayTiempo: () => Date.now() - inicio < TIEMPO_MAX_CORRIDA_MS, llamadasHttp: () => uso.http,
   });
 

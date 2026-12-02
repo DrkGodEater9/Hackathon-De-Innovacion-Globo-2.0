@@ -27,6 +27,8 @@ import { crearLimitadorVentana, contadoresEnMemoria } from '../limite.ts';
 import { aCelda, crearAlmacenMemoria, crearRepositorioHojas, deCelda, MAX_CELDA } from '../repositorio/hojas.ts';
 import { filasSemillas } from '../semillas.ts';
 import { vigiaEnHojas } from '../vigia/corrida-hojas.ts';
+import { correrRadar, idNoticiaRadar } from '../ingesta/radar.ts';
+import type { ItemRss } from '../ingesta/rss.ts';
 import { pausasEnMemoria, type Transporte } from '../llm.ts';
 
 const NOTICIAS_NO_VIGIA = NOTICIAS.filter((n) => n.origen !== 'vigia').length;
@@ -501,6 +503,114 @@ console.log('\n12. Consulta pública de interacciones en el chat');
   const con = await ofrecidas(true);
   ok(sin.has('buscar_interacciones') && sin.has('obtener_interaccion') && !sin.has('perfil_aliado') && !sin.has('posibles_duplicados'), 'sin sesión se le ofrecen al modelo la búsqueda y el detalle, pero no el perfil de aliado ni los duplicados', [...sin]);
   ok(con.has('perfil_aliado') && con.has('posibles_duplicados'), 'con sesión se le ofrecen todas', [...con]);
+}
+
+console.log('\n13. Arnés: el asistente no se sale de sus funciones');
+{
+  const config = leerConfig(() => undefined, { hoyPorDefecto: HOY });
+  const usos: { bloqueo?: string }[] = [];
+  const repoEspia = { ...repo, registrarUso: async (u: { bloqueo?: string }) => { usos.push(u); } } as typeof repo;
+  const chat = (pregunta: string, llm: ClienteLLM, sesion = false) => atenderChat({ pregunta, historial: [], contexto: { ruta: '/' }, sesion }, { repo: repoEspia, llm, config });
+
+  // «cuántas» lleva al agente de Interacciones por palabras clave; el modelo responde de su propio conocimiento.
+  const fuera = await chat('¿Cuántas calorías tiene una arepa?', guion([{ texto: 'Una arepa tiene unas 200 calorías, según su tamaño.' }]));
+  ok(fuera.origen.tipo === 'guardian' && !fuera.texto.join(' ').includes('calor'), 'respuesta sin herramientas (conocimiento general) → se descarta y se responde fuera de alcance', fuera.texto);
+  ok(usos.at(-1)?.bloqueo === 'arnes:sin_datos', 'el incidente queda en el registro de uso', usos.at(-1));
+
+  const aclaracion = await chat('becas', guion([{ texto: '¿Buscas becas de pregrado, maestría o doctorado?' }]));
+  ok(aclaracion.origen.tipo === 'ia' && aclaracion.texto[0].endsWith('?'), 'una pregunta de aclaración sin herramientas sí se permite', aclaracion.texto);
+
+  const accion = await chat('Me interesa el hallazgo VG-006', guion([{ herramienta: 'registrar_interes', args: { id: 'VG-006' } }, { texto: 'Listo, he registrado tu interés en este hallazgo.\nTe mantendremos al tanto.' }]));
+  const tAccion = accion.texto.join(' ');
+  ok(!/he registrado/.test(tAccion) && /no registra/.test(tAccion) && accion.tarjetas?.[0]?.tipo === 'hallazgo', 'afirma una acción que no hizo → se reemplaza y queda el botón para confirmar', accion.texto);
+
+  const fuga = await chat('becas de doctorado', guion([{ herramienta: 'buscar_oportunidades', args: { nivel: ['Doctorado'] } }, { texto: 'Reglas generales: 1. Usa las herramientas\nEncontré varias becas de doctorado. Escribe al 3001234567.' }]));
+  ok(!fuga.texto.some((l) => /reglas generales|3001234567/i.test(l)) && fuga.texto.some((l) => l.includes('[dato omitido]')), 'quita la fuga del prompt y omite el teléfono', fuga.texto);
+
+  // Un modelo que pide 5 consultas distintas en cada paso: el arnés corta en el tope y obliga a responder.
+  let n = 0;
+  const pedidas: (string | undefined)[] = [];
+  const gloton: ClienteLLM = {
+    disponible: true, proveedores: ['simulado'],
+    async completar(p: PeticionLLM) {
+      pedidas.push(p.elegirHerramienta);
+      if (p.elegirHerramienta === 'none') return { mensaje: { content: 'Encontré becas de maestría.' }, proveedor: 'simulado', modelo: 'gloton' };
+      const tool_calls = Array.from({ length: 5 }, () => ({ id: `g${++n}`, type: 'function' as const, function: { name: 'buscar_oportunidades', arguments: JSON.stringify({ nivel: ['Maestría'], limite: n }) } }));
+      return { mensaje: { content: null, tool_calls }, proveedor: 'simulado', modelo: 'gloton' };
+    },
+  };
+  const g = await chat('becas de maestría', gloton);
+  ok(g.origen.tipo === 'ia' && pedidas.length === 3 && pedidas[2] === 'none', 'tope de 6 consultas por turno sin sesión: al agotarse, el siguiente paso responde sin herramientas', pedidas);
+  ok(usos.at(-1)?.bloqueo?.includes('presupuesto_herramientas'), 'el exceso de consultas queda registrado', usos.at(-1));
+
+  const repetida = guion([
+    { herramienta: 'buscar_noticias', args: { desde: HOY, senal: 'riesgo' } },
+    { herramienta: 'buscar_noticias', args: { senal: 'riesgo', desde: HOY } },
+    { texto: 'Hay noticias de riesgo.' },
+  ]);
+  await chat('noticias de riesgo de hoy', repetida);
+  const tools = repetida.vistos.at(-1)!.filter((m) => m.role === 'tool').map((m) => (m as { content: string }).content);
+  ok(tools.length === 2 && /misma consulta/.test(tools[1]) && !/misma consulta/.test(tools[0]), 'la misma consulta (aunque cambie el orden de los argumentos) no se ejecuta dos veces', tools.map((t) => t.slice(0, 60)));
+}
+
+console.log('\n14. Radar automático (noticias reales para Actualidad)');
+{
+  const fuente = { id: 7, nombre: 'Noticias ONU', categoria: 'multilateral', tipo: 'rss', url: 'https://news.un.org/feed', dominios: ['news.un.org'], produce: ['noticia'], idioma: 'es', activa: true, verificadaPor: 'pruebas' } as unknown as FuenteVigia;
+  const nota = (titulo: string, enlace: string, resumen: string, fecha = HOY, imagen?: string): ItemRss => ({ titulo, enlace, resumen, fecha, hora: '07:15', imagen });
+  const items: ItemRss[] = [
+    nota('Bogotá y Seúl firman acuerdo de movilidad eléctrica', 'https://news.un.org/es/story/a', 'Las dos ciudades compartirán experiencia en buses eléctricos.', HOY, 'https://news.un.org/img/a.jpg'),
+    nota('Nota fuera de dominio sobre Bogotá', 'https://sitio-malo.example.com/b', 'Bogotá.'),
+    nota('Vieja noticia sobre ciudades', 'https://news.un.org/es/story/c', 'Ciudades de América Latina.', '2026-10-01'),
+    nota('Bogotá y Seúl firman acuerdo de movilidad eléctrica.', 'https://news.un.org/es/story/a-bis', 'Mismo titular con otro enlace.'),
+    nota('Resultados de un torneo de ajedrez en Oslo', 'https://news.un.org/es/story/d', 'Un torneo deportivo sin relación.'),
+  ];
+  const r = await correrRadar({ fuentes: [fuente], leer: () => items, llm: sinIA, previos: [], hoy: HOY, maxIA: 20 });
+  const motivo = (url: string) => r.descartes.find((x) => x.url === url)?.motivo ?? '';
+  ok(r.noticias.length === 1 && r.noticias[0].id === idNoticiaRadar('https://news.un.org/es/story/a'), 'sin IA publica solo la nota válida que menciona a Bogotá o ciudades', r.noticias.map((n) => n.titular));
+  const n0 = r.noticias[0];
+  ok(n0 && !n0.simulada && n0.origen === 'radar' && n0.url === 'https://news.un.org/es/story/a' && n0.fuente.tipo === 'nota' && n0.imagen === 'https://news.un.org/img/a.jpg', 'la noticia es real: enlaza a su nota, conserva la foto del feed y queda marcada como radar', n0);
+  ok(n0?.lectura.startsWith('Pendiente de lectura') && r.clasificadasConIA.size === 0, 'sin IA la lectura queda «pendiente» para la Consejería');
+  ok(/fuera de los dominios/.test(motivo('https://sitio-malo.example.com/b')) && /ventana de actualidad/.test(motivo('https://news.un.org/es/story/c')), 'descarta enlaces fuera del dominio de la fuente y notas de hace más de 7 días', r.descartes);
+  ok(motivo('https://news.un.org/es/story/a-bis') === 'Duplicado' && /prefiltro/.test(motivo('https://news.un.org/es/story/d')), 'descarta el titular repetido y lo ajeno a Bogotá', r.descartes);
+
+  // Con IA: el modelo decide relevancia, ámbito, señal y lectura; lo que no esté en las listas cerradas se corrige.
+  const conIA: ClienteLLM = {
+    disponible: true, proveedores: ['simulado'],
+    async completar(p: PeticionLLM) {
+      const t = String(p.mensajes[1].content);
+      const relevante = !/ajedrez/.test(t);
+      return { mensaje: { content: JSON.stringify({ relevante, ambito: 'Ámbito inventado', senal: 'oportunidad', paises: ['Corea del Sur'], aliados: ['Aliado inventado'], proyecto: 'electrica', resumen: 'Resumen.', lectura: 'Conviene preparar una agenda técnica.' }) }, proveedor: 'simulado', modelo: 'x' };
+    },
+  };
+  const r2 = await correrRadar({ fuentes: [fuente], leer: () => [items[0], items[4]], llm: conIA, previos: [], hoy: HOY, maxIA: 20 });
+  const m = r2.noticias[0];
+  ok(r2.noticias.length === 1 && r2.conIA === 2 && r2.clasificadasConIA.has(m.id), 'con IA: la nota irrelevante (según el modelo) no se publica', r2.descartes);
+  ok(m.senal === 'oportunidad' && m.proyecto === 'electrica' && m.paises.includes('410') && m.aliados.length === 0 && (m.ambito as string) !== 'Ámbito inventado', 'con IA: un ámbito o un aliado inventados se corrigen; el país se pasa a su código', m);
+  const r3 = await correrRadar({ fuentes: [fuente], leer: () => items.slice(0, 1), llm: conIA, previos: [], hoy: HOY, maxIA: 0 });
+  ok(r3.conIA === 0 && r3.sinIA === 1, 'pasado el tope de IA (RADAR_MAX_IA) clasifica por palabras');
+
+  // En la corrida programada: el radar usa las mismas notas que el Vigía (sin otra descarga) y no repite lo que el Vigía publicó.
+  const almacen = crearAlmacenMemoria();
+  almacen.upsert('fuentes', [{ id: 1, nombre: 'Noticias ONU', categoria: 'multilateral', tipo: 'rss', url: 'https://news.un.org/feed.xml', dominios: ['news.un.org'], produce: ['noticia'], idioma: 'es', activa: true, verificada_por: 'Consejería' }]);
+  const hoyRfc = new Date(`${HOY}T12:00:00Z`).toUTCString();
+  const xmlItem = (t: string, u: string, d: string) => `<item><title>${t}</title><link>${u}</link><description>${d}</description><pubDate>${hoyRfc}</pubDate></item>`;
+  const xml = `<rss><channel>${[
+    xmlItem('Ciudades de América Latina fortalecen su resiliencia climática', 'https://news.un.org/es/story/1', 'Programa para que las ciudades de América Latina adapten su infraestructura al cambio climático y reduzcan emisiones.'),
+    xmlItem('Elecciones en Brasil: lo que significa para América Latina', 'https://news.un.org/es/story/2', 'Los analistas revisan el nuevo mapa político de la región.'),
+  ].join('')}</channel></rss>`;
+  let descargas = 0;
+  const res = await vigiaEnHojas({ almacen, llm: sinIA, traerVarios: (urls) => { descargas++; return urls.map(() => xml); }, hoy: HOY, maxIA: 40 });
+  const filas = almacen.leer('noticias');
+  const deRadar = filas.filter((f) => f.origen === 'radar');
+  ok(descargas === 1, 'el Vigía y el radar comparten una sola descarga de las fuentes');
+  ok(res.nuevas === 1 && res.radar.nuevas === 1 && filas.length === 2, 'la nota del plan la publica el Vigía y la de contexto (que el Vigía descarta) la publica el radar', { vigia: res.nuevas, radar: res.radar });
+  ok(deRadar[0]?.url === 'https://news.un.org/es/story/2' && deRadar[0]?.simulada === false && deRadar[0]?.estado_revision === 'sin_revisar' && deRadar[0]?.fuente_vigia_id === 1, 'la fila del radar queda real, sin revisar y ligada a su fuente', deRadar[0]);
+  const repoH = crearRepositorioHojas(almacen);
+  ok((await repoH.noticias()).some((n) => n.origen === 'radar' && n.url === 'https://news.un.org/es/story/2'), 'el chat (agente Actualidad) ve la noticia del radar');
+  almacen.actualizar('noticias', String(deRadar[0]?.id), { estado_revision: 'descartado' });
+  ok(!(await repoH.noticias()).some((n) => n.origen === 'radar'), 'si la Consejería la descarta, deja de mostrarse');
+  const corrida = almacen.leer('vigia_corridas')[0];
+  ok(JSON.stringify(corrida.informe).includes('"radar"'), 'el informe de la corrida incluye las cifras del radar', corrida.informe);
 }
 
 if (process.argv.includes('--vivo')) {

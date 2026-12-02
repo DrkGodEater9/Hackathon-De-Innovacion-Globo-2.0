@@ -8,7 +8,7 @@ Navegador (Vercel, estático, HashRouter: no necesita reglas de reescritura)
    ▼
 Apps Script, aplicación web  (Ejecutar como: yo · Acceso: cualquier persona)
    ├─ doPost → chat | interes | hallazgos | admin
-   ├─ Activadores de tiempo: vigiaCorrida() a las ~6:00 y ~13:00 (America/Bogota)
+   ├─ Activadores de tiempo: vigiaCorrida() a las ~6:00 y ~13:00 (America/Bogota) · Vigía + radar automático
    ├─ PropertiesService → llaves de IA y secretos (nunca en el repo ni en el frontend)
    ├─ CacheService      → pausas de llaves de IA, límite de uso, caché de lecturas
    ├─ LockService       → toda escritura a las hojas
@@ -49,6 +49,7 @@ Datos que necesitas a mano: el **ID de la hoja** `GLOBO_DB` (el texto largo de s
    | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | Al menos una. **Puede haber varias llaves por proveedor, separadas por coma:** `llave1,llave2,llave3` |
    | `LLM_PROVEEDORES` | Orden de intento (por defecto `groq,gemini,openrouter`) |
    | `VIGIA_MAX_IA` | Clasificaciones con IA por corrida (30 por defecto; el límite de Apps Script es de 6 minutos) |
+   | `RADAR_MAX_IA` | Noticias del radar automático clasificadas con IA por corrida (20 por defecto; el resto se clasifica por palabras y queda «pendiente de lectura») |
    | `INTERES_SAL` | La genera `configurar()` al azar; no hace falta tocarla |
 
    Orden de intento de la IA: el mejor modelo con **todas** sus llaves → el siguiente modelo con todas sus llaves → el siguiente proveedor. Una llave que recibe un 429 queda en pausa (en `CacheService`) y **sigue en pausa en las peticiones siguientes**.

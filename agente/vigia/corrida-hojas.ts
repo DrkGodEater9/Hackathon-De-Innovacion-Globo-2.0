@@ -4,6 +4,7 @@
 
 import type { FuenteVigia } from '../../src/data/vigia.ts';
 import type { ClienteLLM } from '../llm.ts';
+import { correrRadar, filasDeRadar } from '../ingesta/radar.ts';
 import { leerRss } from '../ingesta/rss.ts';
 import type { AlmacenHojas } from '../repositorio/hojas.ts';
 import { correrVigia, type ResultadoCorrida } from './correr.ts';
@@ -18,6 +19,8 @@ export interface DepsCorridaHojas {
   hoy: string;
   /** Tope de clasificaciones con IA por corrida (VIGIA_MAX_IA). En Apps Script: 30 a 40. */
   maxIA: number;
+  /** Tope de clasificaciones con IA del radar automático por corrida (RADAR_MAX_IA, 20 por defecto). */
+  maxIARadar?: number;
   hayTiempo?: () => boolean;
   /** Total de llamadas HTTP de la ejecución (fuentes + IA), para registrar el gasto de cuota. */
   llamadasHttp?: () => number;
@@ -31,6 +34,8 @@ export interface ResumenCorrida {
   sinIA: number;
   cortada: boolean;
   fuentes: ResultadoCorrida['informe'];
+  /** Radar automático: noticias publicadas para Actualidad con las mismas notas leídas. */
+  radar: { nuevas: number; descartadas: number; conIA: number; sinIA: number };
 }
 
 const sumarDias = (iso: string, d: number) => new Date(Date.parse(iso) + d * 864e5).toISOString().slice(0, 10);
@@ -70,16 +75,38 @@ export async function vigiaEnHojas(d: DepsCorridaHojas): Promise<ResumenCorrida>
   const { noticias, ofertas } = filasDeHallazgos(r.hallazgos, fuentes, d.hoy);
   if (noticias.length) d.almacen.upsert('noticias', noticias);
   if (ofertas.length) d.almacen.upsert('ofertas', ofertas);
+
+  // 8. Radar automático: las notas de las fuentes de noticias (sin volver a descargarlas) se clasifican para Actualidad.
+  // Va después del Vigía: lo que el Vigía ya publicó no se repite, y lo que descartó por no tocar el plan (p. ej. contexto
+  // geopolítico) aún puede ser actualidad para Bogotá.
+  const radar = await correrRadar({
+    fuentes: rss.filter((f) => f.produce.includes('noticia')),
+    leer: (f) => {
+      const t = textos[respuestas.get(f.url)!];
+      return t instanceof Error ? t : typeof t === 'string' ? leerRss(t) : new Error('Sin respuesta');
+    },
+    llm: d.llm,
+    previos: [...previos, ...r.hallazgos.map((h) => ({ url: h.url, titulo: h.titulo }))],
+    hoy: d.hoy,
+    maxIA: d.maxIARadar ?? 20,
+    hayTiempo: d.hayTiempo,
+  });
+  if (radar.noticias.length) d.almacen.upsert('noticias', filasDeRadar(radar.noticias, fuentes, radar.clasificadasConIA));
+
   const ts = new Date(ahora()).toISOString();
   for (const inf of r.informe) {
     const f = fuentes.find((x) => x.nombre === inf.fuente);
     if (f) d.almacen.actualizar('fuentes', f.id, { ultima_lectura: ts, ultimo_error: inf.error ?? null });
   }
-  // 8. Informe de la corrida
+  // 9. Informe de la corrida (el radar se suma en `informe` como una línea más, sin cambiar las columnas de la hoja)
   d.almacen.insertar('vigia_corridas', [{
     inicio: new Date(inicio).toISOString(), fin: ts, leidas: r.informe.reduce((s, i) => s + i.leidas, 0), nuevas: r.hallazgos.length, descartadas: r.descartes.length,
-    con_ia: r.conIA, sin_ia: r.sinIA, errores: r.informe.filter((i) => i.error), informe: r.descartes.slice(0, 100),
-    llamadas_http: d.llamadasHttp?.() ?? null, duracion_s: Math.round((ahora() - inicio) / 1000), cortada: r.cortada,
+    con_ia: r.conIA, sin_ia: r.sinIA, errores: r.informe.filter((i) => i.error),
+    informe: [{ radar: { nuevas: radar.noticias.length, descartadas: radar.descartes.length, con_ia: radar.conIA, sin_ia: radar.sinIA } }, ...r.descartes.slice(0, 100)],
+    llamadas_http: d.llamadasHttp?.() ?? null, duracion_s: Math.round((ahora() - inicio) / 1000), cortada: r.cortada || radar.cortada,
   }]);
-  return { nuevas: r.hallazgos.length, descartadas: r.descartes.length, conIA: r.conIA, sinIA: r.sinIA, cortada: r.cortada, fuentes: r.informe };
+  return {
+    nuevas: r.hallazgos.length, descartadas: r.descartes.length, conIA: r.conIA, sinIA: r.sinIA, cortada: r.cortada || radar.cortada, fuentes: r.informe,
+    radar: { nuevas: radar.noticias.length, descartadas: radar.descartes.length, conIA: radar.conIA, sinIA: radar.sinIA },
+  };
 }

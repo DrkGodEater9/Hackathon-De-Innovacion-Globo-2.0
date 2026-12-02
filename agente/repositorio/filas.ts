@@ -41,6 +41,7 @@ export const filaANoticia = (f: FilaNoticia): Noticia => ({
   paises: f.paises ?? [], aliados: f.aliados ?? [], proyecto: f.proyecto ?? undefined, lectura: f.lectura ?? '',
   imagen: f.imagen ?? '', imagenAlt: f.imagen_alt ?? '', fuente: { nombre: f.fuente_nombre, url: f.fuente_url, tipo: f.fuente_tipo },
   url: f.url ?? undefined, simulada: f.simulada,
+  origen: f.origen === 'vigia' || f.origen === 'radar' ? f.origen : f.simulada ? 'simulada' : undefined,
 });
 export const noticiaAFila = (n: Noticia): FilaNoticia => ({
   id: n.id, fecha: n.fecha, hora: n.hora || null, titular: n.titular, resumen: n.resumen, ambito: n.ambito, senal: n.senal, paises: n.paises,

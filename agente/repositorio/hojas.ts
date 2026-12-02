@@ -223,8 +223,9 @@ export function crearRepositorioHojas(almacen: AlmacenHojas): Repositorio {
     // Las oportunidades del Vigía sin fecha de cierre solo se ven en la bandeja, no en el boletín.
     ofertas: async (): Promise<Oferta[]> =>
       ofertasFilas().filter((f) => f.cierre).sort((a, b) => String(b.cierre).localeCompare(String(a.cierre))).map(filaAOferta),
+    // Lo que la Consejería descartó en la bandeja no se muestra (ni en Actualidad ni en el chat).
     noticias: async (): Promise<Noticia[]> =>
-      noticiasFilas().sort((a, b) => `${b.fecha} ${b.hora ?? ''}`.localeCompare(`${a.fecha} ${a.hora ?? ''}`)).map(filaANoticia),
+      noticiasFilas().filter((f) => f.estado_revision !== 'descartado').sort((a, b) => `${b.fecha} ${b.hora ?? ''}`.localeCompare(`${a.fecha} ${a.hora ?? ''}`)).map(filaANoticia),
     interacciones: async (): Promise<Interaccion[]> =>
       almacen.leer('interacciones').map((f) => f.datos as Interaccion).filter(Boolean).sort((a, b) => a.id.localeCompare(b.id)),
 

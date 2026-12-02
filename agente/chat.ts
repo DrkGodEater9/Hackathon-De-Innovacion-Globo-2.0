@@ -4,6 +4,7 @@
 import type { Interaccion } from '../src/data/types.ts';
 import type { ContextoPagina, MensajeHistorial, PeticionChat, RespuestaChat } from '../src/lib/chatTipos.ts';
 import { AGENTES } from './agentes/definiciones.ts';
+import { crearArnes, respuestaSinDatosAceptable, revisarRespuesta, TEXTO_FUERA_DE_ALCANCE } from './arnes.ts';
 import { ejecutarAgente, type SalidaAgente } from './agentes/ejecutar.ts';
 import type { Config } from './config.ts';
 import { dominiosDe, limpiarTexto, unirEnlaces, unirTarjetas } from './ensamblador.ts';
@@ -66,7 +67,7 @@ export async function atenderChat(peticion: PeticionChat, deps: DepsChat): Promi
   if (ruta.fueraDeAlcance) {
     registrar({ agentes: [], herramientas: [], bloqueo: 'fuera_de_tema' });
     return {
-      texto: ['Eso no lo puedo resolver: solo respondo sobre GLOBO, la agenda internacional de Bogotá, oportunidades, noticias, índices y el uso de la plataforma.'],
+      texto: [TEXTO_FUERA_DE_ALCANCE],
       sugerencias: SUGERENCIAS_GENERALES.slice(0, 3),
       origen: { tipo: 'guardian' },
     };
@@ -92,7 +93,9 @@ export async function atenderChat(peticion: PeticionChat, deps: DepsChat): Promi
     contexto,
     interaccionContexto: contexto.entidad?.tipo === 'interaccion' ? interaccionValida(contexto.interaccion, contexto.entidad.id) : undefined,
   };
-  const resultados = await Promise.allSettled(permitidos.map((def) => ejecutarAgente(def, { pregunta, historial, ctx }, { llm: deps.llm, maxPasos: deps.config.maxPasosAgente })));
+  // Un solo arnés por turno: el tope de consultas se comparte entre los agentes que atienden la pregunta.
+  const arnes = crearArnes(sesion);
+  const resultados = await Promise.allSettled(permitidos.map((def) => ejecutarAgente(def, { pregunta, historial, ctx }, { llm: deps.llm, maxPasos: deps.config.maxPasosAgente, arnes })));
   const ok = resultados.filter((r): r is PromiseFulfilledResult<SalidaAgente> => r.status === 'fulfilled').map((r) => r.value);
   if (!ok.length) {
     const err = (resultados[0] as PromiseRejectedResult).reason as Error;
@@ -100,20 +103,43 @@ export async function atenderChat(peticion: PeticionChat, deps: DepsChat): Promi
     throw err;
   }
 
-  // 4. Ensamblador
+  // 4. Ensamblador + arnés: limpia el texto y descarta lo que se sale de las funciones del asistente.
   const tarjetas = unirTarjetas(ok.map((s) => s.tarjetas));
   const dominios = dominiosDe(tarjetas);
-  const texto = ok.length === 1
-    ? limpiarTexto(ok[0].texto, dominios)
-    : ok.flatMap((s) => [`${s.agente.nombre}:`, ...limpiarTexto(s.texto, dominios, 8)]);
+  const revisadas = ok.map((s) => {
+    const r = revisarRespuesta(limpiarTexto(s.texto, dominios, ok.length === 1 ? 14 : 8), dominios);
+    r.incidentes.forEach((i) => arnes.anotar(i));
+    // Sin ninguna herramienta, la respuesta sale del conocimiento propio del modelo: no es de GLOBO.
+    if (!s.conDatos && !respuestaSinDatosAceptable(r.lineas, historial.length > 0)) {
+      arnes.anotar('sin_datos');
+      return { s, lineas: [] as string[] };
+    }
+    return { s, lineas: r.lineas };
+  }).filter((x) => x.lineas.length);
+
+  const principal = ok[0];
+  const uso = {
+    agentes: ok.map((s) => s.agente.id), herramientas: ok.flatMap((s) => s.herramientas), proveedor: principal.proveedor, modelo: principal.modelo,
+    tokensEntrada: ok.reduce((n, s) => n + s.tokens.entrada, 0), tokensSalida: ok.reduce((n, s) => n + s.tokens.salida, 0),
+    bloqueo: arnes.incidentes.length ? `arnes:${arnes.incidentes.join(',')}` : undefined,
+  };
+
+  // Ningún agente dejó una respuesta válida: se contesta como fuera de alcance.
+  if (!revisadas.length) {
+    registrar(uso);
+    return {
+      texto: tarjetas.length ? ['Esto es lo que encontré:'] : [TEXTO_FUERA_DE_ALCANCE],
+      tarjetas: tarjetas.length ? tarjetas : undefined,
+      sugerencias: (tarjetas.length ? principal.agente.sugerencias(sesion) : SUGERENCIAS_GENERALES).slice(0, 3),
+      origen: tarjetas.length ? { tipo: 'ia', proveedor: principal.proveedor, modelo: principal.modelo } : { tipo: 'guardian' },
+    };
+  }
+
+  const texto = revisadas.length === 1 ? revisadas[0].lineas : revisadas.flatMap(({ s, lineas }) => [`${s.agente.nombre}:`, ...lineas]);
   const omitidos = defs.filter((d) => !permitidos.includes(d));
   if (omitidos.length) texto.push(`La parte de ${omitidos.map((d) => d.nombre.toLowerCase()).join(' y ')} requiere iniciar sesión.`);
 
-  const principal = ok[0];
-  registrar({
-    agentes: ok.map((s) => s.agente.id), herramientas: ok.flatMap((s) => s.herramientas), proveedor: principal.proveedor, modelo: principal.modelo,
-    tokensEntrada: ok.reduce((n, s) => n + s.tokens.entrada, 0), tokensSalida: ok.reduce((n, s) => n + s.tokens.salida, 0),
-  });
+  registrar(uso);
   return {
     texto,
     tarjetas: tarjetas.length ? tarjetas : undefined,

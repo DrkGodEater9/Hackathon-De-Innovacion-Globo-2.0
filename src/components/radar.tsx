@@ -40,7 +40,7 @@ export function NoticiaCard({ n, its, compacta = false }: { n: Noticia; its: Int
       <div className="row" style={{ gap: 8 }}>
         <SenalChip senal={n.senal} />
         <span className="small muted">{n.ambito} · {fecha(n.fecha)} {n.hora}</span>
-        <Simulado />
+        {n.simulada && <Simulado />}
       </div>
       <h3 className="news-title">{n.titular}</h3>
       {!compacta && <p className="small" style={{ margin: '4px 0 8px' }}>{n.resumen}</p>}
@@ -52,7 +52,13 @@ export function NoticiaCard({ n, its, compacta = false }: { n: Noticia; its: Int
           {n.aliados.map((a) => <span key={a} className="tag">{a}</span>)}
           {rel > 0 && <span className="tag tag-globo"><Icon name="globe" size={12} /> {num(rel)} interacciones relacionadas en GLOBO</span>}
           {n.origen === 'vigia' && <span className="tag"><Icon name="eye" size={12} /> Vigía internacional</span>}
+          {n.origen === 'radar' && !n.simulada && <span className="tag"><Icon name="clock" size={12} /> Radar automático</span>}
         </div>
+      )}
+      {!compacta && !n.simulada && n.url && (
+        <p className="small" style={{ margin: '8px 0 0' }}>
+          <a href={n.url} target="_blank" rel="noopener noreferrer">Leer la nota en {n.fuente.nombre}<span className="sr-only"> (se abre en otra pestaña)</span></a>
+        </p>
       )}
       {!compacta && (() => { const i = interesDeNoticia(n); return <MeInteresa clave={i.clave} esAliado={i.esAliado} titulo={n.titular} tipo="noticia" />; })()}
     </article>
